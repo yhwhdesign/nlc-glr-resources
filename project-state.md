@@ -1,0 +1,475 @@
+# NLC GLR Resources — Project State
+
+> One living document. It holds the plan, what's done, what's next, and every decision we made.
+> **Rule:** update this file at the end of every work session and commit it with the code (it lives in the repo root once the repo exists).
+
+**Last updated:** 2026-12-30
+**Current phase:** Phase 1A (static demo on GitHub Pages) is built and tested. The repo is waiting to be pushed.
+**Next action:** Push the repo and turn on GitHub Pages (section 0). After that: Phase 1B, wiring Neon once there's a server.
+
+---
+
+## Status at a glance
+
+| Area | Status |
+|---|---|
+| Design concept (7 screens) | ✅ Done |
+| Shareable walkthrough video | ✅ Done |
+| Interactive demo with sample data | ✅ Done |
+| Tech stack, branch plan, data model | ✅ Done |
+| Static demo app on GitHub Pages (all 7 designed screens, sample data, browser storage) | ✅ Built and tested locally |
+| GitHub repo + Pages (main = live, dev = /dev/) | ⬜ Push from Terminal (section 0) |
+| Architecture doc (`docs/ARCHITECTURE.md`) | ✅ Done |
+| Accounts (Neon, Resend; hosting TBD) | ⬜ Needed for Phase 1B |
+| Real backend (Phases 1B–7) | ⬜ Waiting on a server (hosting decision) |
+| Go-live (Phase 8) | ⬜ After build and testing |
+
+---
+
+## 0. Publish to GitHub (run in Terminal on the Mac)
+
+Unzip `nlc-glr-resources.zip` into `~/Dev/NLC/` so the project is at `~/Dev/NLC/nlc-glr-resources`. Then, one time only:
+
+1. **Install and test locally**
+   ```bash
+   cd ~/Dev/NLC/nlc-glr-resources
+   npm install
+   npm run dev          # open http://localhost:3000, then Ctrl+C to stop
+   ```
+2. **Create the repo and push `main`**
+   ```bash
+   git init -b main
+   git add .
+   git commit -m "feat: static demo of NLC GLR Resources for GitHub Pages"
+   gh repo create yhwhdesign/nlc-glr-resources --public --source=. --push
+   ```
+   The repo must be **public** for GitHub Pages on a free GitHub account, so nothing secret or private (real videos, passwords, keys) ever goes in it.
+   No `gh`? Create an empty public repo named `nlc-glr-resources` on github.com, then:
+   `git remote add origin https://github.com/yhwhdesign/nlc-glr-resources.git && git push -u origin main`
+3. **Create and push `dev`**
+   ```bash
+   git checkout -b dev
+   git push -u origin dev
+   git checkout main
+   ```
+4. **Turn on Pages:** repo **Settings → Pages → Build and deployment → Source: GitHub Actions**. Then **Actions → Deploy to GitHub Pages → Run workflow** (or push any change).
+5. **Protect `main`:** Settings → Branches → add a rule for `main`: require a pull request and the **CI** check.
+6. **Check both sites:**
+   - Live: `https://yhwhdesign.github.io/nlc-glr-resources/`
+   - Dev: `https://yhwhdesign.github.io/nlc-glr-resources/dev/` (amber "DEV site" strip at the top)
+
+**Day-to-day flow:**
+```bash
+git checkout dev && git pull
+git checkout -b feature/my-change
+# …edit, then check it locally…
+npm run lint && npm run typecheck && npm run build
+git add . && git commit -m "feat: my change"
+git push -u origin feature/my-change
+# On GitHub: open a PR into dev → merge → the dev site updates
+# When dev looks good: open a PR dev → main → merge → the live site updates
+```
+
+---
+
+## 1. What we're building
+
+A free video-course site plus an installable app (PWA) for the New Life Church GLR campus.
+
+- Everyone lands on a **sign-in / sign-up gate**. Nothing can be seen without an account.
+- Students watch video courses, pick up where they left off, take **notes timestamped to the video**, and get a **certificate emailed** when they finish a course.
+- An **admin area** to:
+  - upload videos and edit content
+  - give or remove course access by clicking a lock icon (paywall-ready, everything free for now)
+  - see who started, how far along they are, and who finished
+  - send or resend certificates
+- The theme spins off newlifechurch.tv (colors, fonts, vibe), with layout ideas from mynuvie.com.
+- **One codebase serves both the website and the PWA.**
+
+## 2. Guiding rules
+
+1. **$0 until we need a domain and real hosting.** Every service starts on a free plan. Any step that would cost money gets flagged here first.
+2. **GitHub is the source of truth.** Develop locally → PR → check the preview → merge to `main` (production).
+3. **Mobile first, fully responsive.** The PWA isn't a separate project.
+4. **Paywall-ready data model** from day one, even while everything is free.
+5. **Real NLC videos only on the real site.** Stand-in demo media is never published.
+6. **Collect as little personal data as possible:** name, email, progress, notes. Nothing else.
+7. **Portable code.** Standard Next.js. Anything tied to one host (storage, email) sits behind a small wrapper in `lib/`, so moving to the church's hosting later means changing settings, not rewriting the app (section 17).
+8. **Keep this doc current.** Decisions go in the Decision log (section 13) with the date.
+
+## 3. Branches, environments and conventions
+
+**Now (owner's choice, 2026-12-30): GitHub Pages, static demo**
+
+| Git branch | What it is | Live address | Data |
+|---|---|---|---|
+| `main` | **Live site** | `https://yhwhdesign.github.io/nlc-glr-resources/` | Sample courses; each visitor's progress/notes in their own browser |
+| `dev` | **Dev / test site** | `https://yhwhdesign.github.io/nlc-glr-resources/dev/` | Same |
+| `feature/*`, `fix/*` | One change at a time | Your Mac (`npm run dev`) | Same |
+
+One workflow (`.github/workflows/pages.yml`) builds both branches on every push and publishes them together, because Pages allows one site per repo. Neon isn't connected yet: a static site can't keep the database password secret. The data layer (`src/lib/data`) is built so Neon drops in later without changing the pages.
+
+**Later (once there's a server): two live sites, two Neon databases.** The original plan, kept for when hosting arrives:
+
+| Git branch | What it is | Live address (free until we have a domain) | Neon database branch |
+|---|---|---|---|
+| `dev` | **Dev / test site**: everything is tested here first | `dev-<worker>.<account>.workers.dev` (stable preview URL, updates on every push) | `dev` |
+| `main` | **Prod / live site** | `<worker>.<account>.workers.dev` | `main` |
+| `feature/*`, `fix/*` | One feature or fix at a time | Your machine (`npm run dev`); also gets its own preview URL when pushed | `dev` |
+
+**Flow:** `feature/x` → PR into `dev` → test on the dev site → PR `dev` → `main` → the live site updates automatically.
+
+**What GitHub Pages can't do (accepted for now):**
+- GitHub Pages only serves static files (HTML, CSS, JavaScript). It can't run the server code we need for sign-in, private videos, saving progress and notes, or sending certificate emails.
+- A static page can't safely hold the Neon database password: anyone could read it in their browser.
+- GitHub says Pages shouldn't be used for sending passwords.
+- It allows one site per repo, so the dev site lives in a `/dev/` folder of the same site.
+- On the free plan it requires a public repo.
+
+So Pages is for showing the design and flow. Real accounts, saved data across devices, videos and emails need a server: the church's host, or the free Cloudflare option in section 17.
+
+**Conventions**
+- Branch names: `feature/lesson-notes`, `fix/player-resume`
+- Commit messages: `feat:`, `fix:`, `docs:`, `chore:`, `refactor:` + a short description
+- Every PR into `main` has:
+  - CI green
+  - preview checked on a phone and a desktop
+  - this doc updated if anything changed
+  - no secrets in the code
+- Secrets only in `.env.local` (git-ignored) and in Cloudflare / GitHub secret settings. `.env.example` is committed with blank values.
+
+## 4. Accounts and services
+
+| Service | Used for | Plan | Account owner | Status |
+|---|---|---|---|---|
+| GitHub | Code, PRs, CI | Free | `yhwhdesign` (add church account as owner later) | ✅ Have |
+| Cloudflare | Hosting, previews, R2 video storage | Workers Free + R2 free tier | Church email recommended | ⬜ |
+| Neon | Postgres database | Free | Church email recommended | ⬜ |
+| Resend | Certificate and password emails | Free | Church email recommended | ⬜ |
+| Domain registrar | Domain (Phase 8 only) | ~$10–15/yr | Church | ⬜ Later |
+
+## 5. Tech stack (free tiers checked 2026-12-12; check again before launch)
+
+| Need | Choice | Free-tier limits | Notes |
+|---|---|---|---|
+| Framework | **Next.js** (App Router, TypeScript) | Open source | Same framework as Split My Bills |
+| Hosting + previews | **Cloudflare Workers** via `@opennextjs/cloudflare` | 100,000 requests/day, 10 ms CPU per request, 3,000 build minutes/month | Cloudflare's newer `vinext` path is in beta; staying on OpenNext |
+| Database | **Neon Postgres** | 1 GB storage per project, 100 compute-hours/month, 10 branches, scale-to-zero | Two branches: `main` (prod) and `dev` |
+| ORM | **Drizzle ORM** + Neon serverless driver | Open source | Prisma is the fallback |
+| Auth | **Better Auth** (email + password; magic link later) | Open source, data in our DB | No per-user fees |
+| Video + files | **Cloudflare R2** | 10 GB storage/month, no bandwidth fees | Browser uploads straight to R2 with signed URLs (Workers caps request bodies at 100 MB) |
+| Email | **Resend** | 3,000/month, 100/day | Test sender until the domain is verified |
+| Certificates | **pdf-lib** | Open source | Emailed and downloadable |
+| PWA | Manifest + service worker (**Serwist**) | Open source | Installable on iOS and Android |
+| Styling | **Tailwind CSS** | Open source | Tokens in section 8 |
+| Testing | **Vitest** (logic) + **Playwright** (click-through tests) | Open source | See section 11 |
+| CI | **GitHub Actions** | Free for public repos; monthly minutes for private | Lint, type-check, test |
+
+**Only paid items later:** a domain (~$10–15/year) and maybe Workers Paid ($5/month) if we outgrow the free limits.
+
+## 6. Environment variables (`.env.example`)
+
+```
+# Database (Neon) — dev branch URL locally and on the dev site; main branch URL on prod
+DATABASE_URL=
+
+# Auth (Better Auth)
+BETTER_AUTH_SECRET=          # long random string
+BETTER_AUTH_URL=             # e.g. http://localhost:3000 or the workers.dev URL
+
+# Video storage (Cloudflare R2) — S3-style keys are needed to make signed upload URLs
+R2_ACCOUNT_ID=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+R2_BUCKET=nlc-glr-media
+
+# Email (Resend)
+RESEND_API_KEY=
+EMAIL_FROM=                  # Resend test sender until the domain is verified
+
+# First admins (comma-separated); used by the seed script only
+ADMIN_EMAILS=
+```
+
+## 7. Folder layout (actual)
+
+```
+.github/workflows/  pages.yml (publishes main + dev to Pages), ci.yml (checks PRs)
+docs/ARCHITECTURE.md  what each page does and how it talks to the others
+src/app/
+  welcome/                    the gate (sign in / create account)
+  (student)/                  home, courses/[slug], learn/[slug]/[lesson], my-learning, profile
+  admin/                      learners (access locks), courses
+  layout.tsx, globals.css     fonts, design tokens, environment banner
+src/components/               Logo, SiteHeader, SiteFooter, RequireSignIn, ui (cards, progress bar…)
+src/lib/data/                 THE data layer: types, sample data, catalog, browser store, functions
+public/                       campus.jpg goes here (not added yet)
+project-state.md              this doc
+```
+
+## 8. Design
+
+- **Design canvas (7 screens):** https://claude.ai/artifact/Tzkp1qTP91pH5RcHSjaRh9
+- **Interactive demo (sample data):** https://claude.ai/artifact/U2rwrx4N4jbCN4WnKAhaHr
+- **Walkthrough video:** `NLC GLR Resources - design walkthrough.mp4`
+
+**Tokens**
+- Colors:
+  - charcoal `#23201F`
+  - off-white `#F7F7F7`
+  - teal `#61A9BC`
+  - navy `#0D2E49`
+  - light gray `#D1D1D1`
+  - dark teal `#2F6F82` (text on light backgrounds)
+  - player background `#1B1918`, card `#2D2928`
+- Fonts:
+  - **Antonio** for headlines: uppercase, tight (stands in for NLC's licensed Knockout 47)
+  - **Outfit** for body text (stands in for Brandon Grotesque)
+  - **Crimson Text italic**, uppercase, letter-spaced, for small accent lines (NLC's actual accent font)
+- Buttons: 6 px radius, uppercase, letter-spaced; **charcoal text on teal** (white on teal fails contrast)
+- Cards: 14–18 px radius. Touch targets: at least 44 px.
+
+| Screen | Status |
+|---|---|
+| Welcome / sign-in gate (campus photo faded behind) | ✅ Designed (needs the real campus photo) |
+| Home page | ✅ Designed |
+| Mobile / PWA home + full-screen menu | ✅ Designed |
+| Student dashboard (My Learning) | ✅ Designed |
+| Lesson player + timestamped notes (desktop) | ✅ Designed |
+| Lesson player + notes (phone) | ✅ Designed |
+| Admin: Learners (locks, progress, certificates) | ✅ Designed |
+| Admin: Courses & video upload | ⬜ Design during Phase 3 |
+| Admin: Site content editor | ⬜ Design during Phase 5 |
+| Course detail page | ⬜ Design during Phase 3 |
+| Certificate PDF layout | 🟡 Mocked; finalize in Phase 6 |
+| Profile / account settings | ⬜ Design during Phase 2 |
+
+## 9. Data model
+
+- **users**: id, name, email (unique), role (`student` | `admin`), created_at
+- **courses**: id, slug (unique), title, summary, cover_key, is_published, access_type (`free` | `members`), sort_order, created_at
+- **lessons**: id, course_id, title, summary, video_key (R2), duration_sec, sort_order, resources (JSON: name + R2 key)
+- **course_access**: user_id + course_id (unique together), granted_by, granted_at. *The admin lock icons toggle this; it becomes the paywall later.*
+- **course_enrollments**: user_id + course_id (unique), started_at, completed_at
+- **lesson_progress**: user_id + lesson_id (unique), position_sec, watched_pct, completed_at, updated_at
+- **notes**: id, user_id, lesson_id, timestamp_sec, body, created_at, updated_at
+- **certificates**: id, user_id + course_id (unique), code (unique, short, printed on the PDF so it can be checked), issued_at, pdf_key (R2), last_emailed_at, email_count
+- **email_log**: id, user_id, type (`certificate` | `reset` | …), sent_at, status
+- **site_content**: key, value (JSON), updated_by, updated_at
+- Better Auth adds its own tables: sessions, accounts, verification
+
+**Rules**
+- A lesson counts as complete at **90% watched** or when "Mark complete" is pressed.
+- A course is complete when all its lessons are complete. That issues the certificate and emails it once; admins can resend.
+- Free courses: everyone signed in has access. Members courses: need a `course_access` row.
+
+## 10. Video plan
+
+- **Format:** MP4, H.264, AAC audio, 1080p (or 720p for talking-head videos), "fast start" so playback begins before the whole file loads.
+- Compress before uploading:
+  `ffmpeg -i in.mov -c:v libx264 -crf 23 -preset slow -vf "scale=-2:1080" -c:a aac -b:a 128k -movflags +faststart out.mp4`
+- **Size guide:** roughly 0.5–2 GB per hour at those settings (talking-head videos sit at the low end). R2's 10 GB free holds about 5–20 hours of video.
+- **Storage keys:** `videos/<course-slug>/<lesson-id>.mp4`, `covers/<course-slug>.jpg`, `certificates/<code>.pdf`
+- Admin shows total storage used, with a warning at 8 GB.
+- **If we outgrow 10 GB:** R2 costs $0.015 per GB-month beyond that (about $1.50/month for 100 GB extra), or lower the resolution, or use unlisted YouTube for some courses.
+
+## 11. Testing plan
+
+- **Vitest:** progress and completion rules, access checks, certificate creation.
+- **Playwright** (runs in CI on PRs): sign up → open a course → play a lesson → add a note → mark complete → certificate shows.
+- **Manual device check before each merge to `main`:** iPhone Safari, Android Chrome, desktop Chrome/Edge; installed PWA on one phone.
+- **Accessibility:** keyboard navigation, focus rings, captions available, color contrast (tokens already pass).
+
+## 12. Roadmap
+
+Estimates are in evening work sessions. **Total: about 8–12 sessions.**
+
+### Phase 0 — Design and planning ✅
+- [x] Design concept (7 screens)
+- [x] Walkthrough video
+- [x] Interactive demo with sample data
+- [x] Stack, branch plan, data model, runbook (this doc)
+
+### Phase 1A — Static demo on GitHub Pages ✅ (built 2026-12-30)
+- [x] Next.js 16 static export, Tailwind tokens, self-hosted fonts, header with split menu + hamburger
+- [x] Welcome gate (demo sign-in), home, course detail, lesson player with timestamped notes, My Learning, profile, admin learners (working locks), admin courses
+- [x] Data layer with sample data + browser storage, made to swap for Neon later
+- [x] Pages workflow (main + dev), CI workflow, README, `docs/ARCHITECTURE.md`
+- [ ] Pushed to GitHub, Pages turned on, both sites checked on a phone and a desktop
+
+### Phase 1B — Server foundation (when hosting is decided; 1 session)
+- [ ] Pick the host (church's Node host, or free Cloudflare Workers, section 17); connect the repo: `main` → live, `dev` → dev
+- [ ] Remove the static-export settings from `next.config.ts`
+- [ ] Neon (`main` + `dev` branches) + Drizzle + first migration
+- [ ] Swap the inside of `src/lib/data/index.ts` from browser storage to API calls (map in `docs/ARCHITECTURE.md` §7)
+- [ ] Move the GitHub Pages workflow out (keep CI)
+- **Done when:** the dev and live sites each read from their own Neon branch
+
+### Phase 2 — Accounts and the gate (1–2 sessions)
+- [ ] Better Auth: sign up, sign in, sign out, forgot password (Resend)
+- [ ] Welcome page built from the design; every other route requires sign-in
+- [ ] Roles; seed script makes `ADMIN_EMAILS` admins; admin routes blocked for students
+- [ ] Profile page (name, email, password)
+- **Done when:** a new person can sign up on a phone, sign out, reset their password; students can't open `/admin`
+
+### Phase 3 — Courses and video (2 sessions)
+- [ ] Admin: create/edit/reorder courses and lessons; publish toggle
+- [ ] Video + cover upload straight to R2 (signed URLs), with progress bar
+- [ ] Home page + course grid + course detail page
+- [ ] Lesson player: plays from R2, resume, next lesson
+- **Done when:** an admin uploads a real NLC video, and a student watches it on a phone
+
+### Phase 4 — Progress and notes (1–2 sessions)
+- [ ] Save watch position every ~10 seconds and on pause/close
+- [ ] Notes: save, edit, delete, jump to the moment; marks on the progress bar
+- [ ] Student dashboard (My Learning)
+- [ ] Download notes as PDF
+- **Done when:** progress and notes are still there after switching from phone to laptop
+
+### Phase 5 — Admin tracking and access (1–2 sessions)
+- [ ] Learners table with clickable access locks
+- [ ] Progress views by course and by person (started / in progress / completed)
+- [ ] Site content editor (headlines and copy)
+- **Done when:** an admin can see who is where and lock/unlock a course with one click
+
+### Phase 6 — Certificates (1 session)
+- [ ] PDF generated on completion (design from the concept, unique code), stored in R2
+- [ ] Emailed via Resend; every send logged
+- [ ] Admin send/resend; student download
+- **Done when:** finishing a course emails a certificate within a minute; resend works
+
+### Phase 7 — PWA and polish (1–2 sessions)
+- [ ] Manifest, icons, service worker, install prompt
+- [ ] Empty, loading and error states; 404 page
+- [ ] Accessibility and performance pass
+- [ ] Pilot: 3–5 real GLR users test it and report problems
+- **Done when:** the pilot group finishes a course with no blocking problems
+
+### Phase 8 — Go-live (first spending)
+See the launch checklist in section 15.
+
+## 13. Decision log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-12 | Theme from newlifechurch.tv; layout ideas from mynuvie.com | Matches the church's brand |
+| 2026-12-12 | Centered logo, menu split left/right; hamburger on small screens; no search box; no ticker for now | Owner's direction |
+| 2026-12-12 | Sign-in gate in front of everything; campus photo heavily faded behind it | Owner's direction |
+| 2026-12-12 | Notes are timestamped and sit beside the video (desktop) or under it in tabs (phone) | Students take notes without leaving the lesson |
+| 2026-12-12 | One Next.js codebase for website + PWA | Build both at the same time |
+| 2026-12-12 | GitHub flow: feature → `dev` (staging) → `main` (production) | Develop locally, test previews, merge to prod |
+| 2026-12-12 | Stack: Next.js on Cloudflare Workers, Neon, Drizzle, Better Auth, R2, Resend | $0 to start; all have free tiers |
+| 2026-12-12 | Antonio / Outfit / Crimson Text fonts | Free look-alikes for NLC's licensed fonts |
+| ~2026-12-15 | Interactive demo built with sample data; stand-in video is never published | To show people before the real build |
+| 2026-12-27 | Lesson complete at 90% watched or "Mark complete"; course complete when all lessons are | Simple, fair rule; easy to change later |
+| 2026-12-27 | Videos self-hosted on R2 (YouTube only as an overflow option) | No branding, full control, progress tracking |
+| 2026-12-27 | Two live sites until hosting arrives: `dev` branch → dev site + Neon `dev`; `main` → prod site + Neon `main` | Owner wants to test, then push to live, for free |
+| 2026-12-27 | Cloudflare Workers (connected to the GitHub repo) instead of GitHub Pages *(superseded on 2026-12-30: Pages for now; Cloudflare stays an option for Phase 1B)* | Pages is static only; can't run sign-in or keep the database password secret; one site per repo |
+| 2026-12-27 | Keep the code portable so the repo can be pointed at the church's host later | Owner wants to just point the repo at the host |
+| 2026-12-30 | **GitHub Pages for now** (owner's choice): static export, `main` at the root, `dev` under `/dev/` | Free; good for showing the site while hosting is sorted out |
+| 2026-12-30 | Demo sign-in + browser storage on Pages; every page goes through `src/lib/data` | Keeps the backend swap to one folder |
+| 2026-12-30 | Fonts self-hosted from npm (@fontsource) instead of Google | No outside requests; works on any host |
+| 2026-12-30 | Next.js 16, Tailwind 4, Node 24 in CI | Current versions at build time |
+
+## 14. Open questions
+
+**Settled 2026-12-30**
+- Repo: `yhwhdesign/nlc-glr-resources`, public (GitHub Pages on a free account requires it)
+
+**Needed for Phase 1B**
+- Which email owns the Neon / Resend (and possibly Cloudflare) accounts (church-controlled recommended)
+
+**Needed by Phase 2–3**
+- Who are the admins besides you?
+- Will anyone under 13 use it? (This affects sign-up rules and what we can collect.)
+- The real campus photo for the welcome page
+- First course list: titles, order, lessons, and rough video lengths
+
+**Ask before anyone buys hosting**
+- What kind of hosting will the church provide? It must be able to run a **Node.js / Next.js app**. Basic shared "cPanel / PHP" web hosting can't, and we may not need paid hosting at all (section 17).
+
+**Needed by Phase 6–8**
+- Certificate wording, who signs it, and a signature image
+- What does "GLR" stand for? (useful in the copy)
+- Privacy / terms text, and the support contact people should email
+- Domain name ideas
+
+## 15. Go-live checklist (Phase 8)
+
+**Before**
+- [ ] Pilot finished; no open blocking problems
+- [ ] Real content uploaded: courses, videos, covers, campus photo
+- [ ] Admin accounts set up for every admin
+- [ ] Database backup taken (`pg_dump` of the Neon `main` branch)
+- [ ] Free-tier usage checked (Workers requests, R2 storage, Resend sends)
+
+**Domain** (first spending)
+- [ ] Buy the domain and add it to Cloudflare
+- [ ] Point it at the Worker (custom domain); HTTPS is automatic
+- [ ] Update `BETTER_AUTH_URL` to the domain
+- [ ] Verify the domain in Resend; set `EMAIL_FROM` to an address on it
+
+**Launch**
+- [ ] Merge `dev` → `main`; confirm the production deploy
+- [ ] Smoke test on production: sign up, watch, note, complete, certificate email
+- [ ] Announce to GLR (QR code to the site + "Add to Home Screen" steps)
+
+**If something breaks**
+- Roll back to the previous version in Cloudflare (Workers → Deployments, or `wrangler rollback`)
+- Restore data from the backup if needed
+- Note what happened in the session log
+
+## 16. Free-tier watch-outs
+
+- **Workers 10 ms CPU per request (free):** page rendering and PDF generation could hit it. Options: cache more pages, generate PDFs in a background step, or move to Workers Paid ($5/month).
+- **R2 holds 10 GB free:** compress videos (section 10); the admin page shows usage.
+- **Resend sends 100 emails a day free:** fine for certificates; queue them if a big group finishes at once.
+- **Neon 1 GB + scale-to-zero:** the first request after being idle is slightly slower. Fine for now.
+- **No domain yet:** the site runs at `*.workers.dev`, and email comes from Resend's test sender (which may land in spam) until the domain is verified. Fine for pilot users who are told to expect it.
+
+## 17. Moving to permanent hosting ("point the repo at the host")
+
+The database (Neon) and videos (R2) live on their own services, so only the app itself moves. Neon and R2 keep working wherever the app runs.
+
+**Option A: stay on Cloudflare and add the domain (simplest, likely $0 hosting)**
+- Add the domain to Cloudflare and attach it to the prod Worker.
+- Optionally give the dev site a subdomain like `dev.<domain>`.
+- Nothing else changes. Only the domain costs money (~$10–15/yr); Workers Paid ($5/mo) only if traffic outgrows the free plan.
+
+**Option B: the church provides a host**
+- It must run Node.js or support Next.js. Examples: Vercel, Netlify, Render, a VPS, or a managed Node host. Basic PHP shared hosting won't work.
+- Steps:
+  1. Connect the same GitHub repo to the new host.
+  2. Production branch `main` → the domain; `dev` → a dev/staging address.
+  3. Copy the environment variables (section 6) into the host's settings: Neon `main` for prod, Neon `dev` for dev.
+  4. Swap the Cloudflare build adapter for the host's (a config change, not a rewrite). Videos stay on R2 through its S3-compatible API.
+  5. Point the domain's DNS at the new host; update `BETTER_AUTH_URL` and `EMAIL_FROM`.
+  6. Run the smoke test (section 15), then turn off the old Workers.
+
+**What keeps the move easy (built in from Session 1)**
+- No Cloudflare-only features in the pages themselves; storage and email go through `lib/r2` and `lib/email`.
+- All settings come from environment variables; nothing is hard-coded.
+- Database changes always go through Drizzle migrations in the repo.
+
+## 18. Session log
+
+### 2026-12-12 — Session 1: design concept
+- Pulled NLC's real colors and fonts from newlifechurch.tv; layout ideas from mynuvie.com.
+- Designed 7 screens: welcome gate, home, mobile home + menu, student dashboard, lesson player with notes (desktop + phone), admin learners.
+- Made a 74-second walkthrough video to share.
+- Chose the stack and the branch/environment plan; started this doc.
+
+### ~2026-12-15 — Interactive demo
+- Built a clickable demo with sample data to show people as if it were live (link in section 8).
+
+### 2026-12-27 — Planning wrap-up
+- Design approved ("perfect"). Doc finalized for the build kickoff: runbook, accounts, env vars, folder layout, completion rules, video plan, testing plan, go-live checklist.
+- Owner asked for a dev branch and a prod branch on GitHub Pages + Neon until hosting is ready. GitHub Pages can't run the app's server side, so it's set up as two free Cloudflare sites from the same repo (`dev` and `main`), each with its own Neon branch, plus a plan for pointing the repo at real hosting later (section 17).
+- **Next:** Build Session 1 on 2026-12-28 evening.
+
+### 2026-12-30 — Build Session 1: static demo for GitHub Pages
+- Owner chose GitHub Pages for now. Built the app as a static export: every designed screen works with sample data, and progress, notes, access and certificates are saved in the browser.
+- Tested in a browser at desktop and phone sizes: the gate redirect, sign-in, resume, notes with marks on the progress bar, mark complete, the dashboard, admin locks, admin blocked for students. Fixed the phone menu not covering the screen.
+- Added the Pages workflow (`main` at the root, `dev` at `/dev/`), the CI workflow, README, `.env.example`, and `docs/ARCHITECTURE.md` (page-by-page map).
+- Delivered as `nlc-glr-resources.zip` (for `~/Dev/NLC/`); owner pushes it from Terminal (section 0).
+- **Next:** push, turn on Pages, check both sites. Then decide on hosting so Phase 1B (Neon + real sign-in) can start.

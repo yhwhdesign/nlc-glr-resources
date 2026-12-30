@@ -1,0 +1,78 @@
+# Publishes BOTH branches to GitHub Pages on every push:
+#   main (prod) -> https://<user>.github.io/<repo>/
+#   dev         -> https://<user>.github.io/<repo>/dev/
+# GitHub Pages allows one site per repo, so the dev build lives in a /dev/ folder of that site.
+# One-time setup: repo Settings -> Pages -> Source: "GitHub Actions".
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      REPO: ${{ github.event.repository.name }}
+    steps:
+      - name: Check out main (prod)
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          path: main
+
+      - name: Check out dev
+        id: dev
+        continue-on-error: true # fine if the dev branch doesn't exist yet
+        uses: actions/checkout@v5
+        with:
+          ref: dev
+          path: dev
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Build prod (main)
+        working-directory: main
+        run: |
+          npm ci
+          BASE_PATH="/$REPO" SITE_ENV=prod npm run build
+
+      - name: Build dev
+        if: steps.dev.outcome == 'success'
+        working-directory: dev
+        run: |
+          npm ci
+          BASE_PATH="/$REPO/dev" SITE_ENV=dev npm run build
+
+      - name: Combine into one site
+        run: |
+          mkdir site
+          cp -r main/out/. site/
+          if [ -d dev/out ]; then mkdir -p site/dev && cp -r dev/out/. site/dev/; fi
+          touch site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

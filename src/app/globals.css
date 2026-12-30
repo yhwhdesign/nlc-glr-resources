@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+/* NLC GLR Resources design tokens (from the design concept, see project-state.md §8) */
+@theme {
+  --color-charcoal: #23201F;
+  --color-ink: #1B1918;
+  --color-card: #2D2928;
+  --color-card-2: #3A3534;
+  --color-off: #F7F7F7;
+  --color-mist: #D1D1D1;
+  --color-muted: #6B6463;
+  --color-teal: #61A9BC;
+  --color-teal-dark: #2F6F82;
+  --color-navy: #0D2E49;
+
+  --font-display: "Antonio", "Arial Narrow", sans-serif;
+  --font-sans: "Outfit", system-ui, sans-serif;
+  --font-accent: "Crimson Text", Georgia, serif;
+}
+
+html {
+  background: var(--color-charcoal);
+  color: var(--color-off);
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+/* Reusable bits */
+@utility kicker {
+  font-family: var(--font-accent);
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--color-teal);
+}
+
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 0.9;
+}
+
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 1.5rem;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 0.875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
