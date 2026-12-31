@@ -461,27 +461,38 @@ See the launch checklist in section 15.
 
 ## 17. Moving to permanent hosting ("point the repo at the host")
 
-The database (Neon) and videos (R2) live on their own services, so only the app itself moves. Neon and R2 keep working wherever the app runs.
+**Updated 2026-12-31 for how the site is actually built now.** The site is a **static export**: `npm run build` makes plain HTML/CSS/JS files in `out/`. Accounts, data, videos and pictures live on Neon, which the browser talks to directly. So **any host that serves files works**: Netlify, Cloudflare Pages, Vercel, Render static sites, GitHub Pages with a custom domain, or even basic shared hosting (upload `out/`). No Node server is needed.
 
-**Option A: stay on Cloudflare and add the domain (simplest, likely $0 hosting)**
-- Add the domain to Cloudflare and attach it to the prod Worker.
-- Optionally give the dev site a subdomain like `dev.<domain>`.
-- Nothing else changes. Only the domain costs money (~$10–15/yr); Workers Paid ($5/mo) only if traffic outgrows the free plan.
+**What to give the host** (production = branch `main`):
 
-**Option B: the church provides a host**
-- It must run Node.js or support Next.js. Examples: Vercel, Netlify, Render, a VPS, or a managed Node host. Basic PHP shared hosting won't work.
-- Steps:
-  1. Connect the same GitHub repo to the new host.
-  2. Production branch `main` → the domain; `dev` → a dev/staging address.
-  3. Copy the environment variables (section 6) into the host's settings: Neon `main` for prod, Neon `dev` for dev.
-  4. Swap the Cloudflare build adapter for the host's (a config change, not a rewrite). Videos stay on R2 through its S3-compatible API.
-  5. Point the domain's DNS at the new host; update `BETTER_AUTH_URL` and `EMAIL_FROM`.
-  6. Run the smoke test (section 15), then turn off the old Workers.
+| Setting | Value |
+|---|---|
+| Build command | `npm ci && npm run build` |
+| Output folder | `out` |
+| Node version | 24 |
+| `NEXT_PUBLIC_NEON_AUTH_URL` | `https://ep-lively-sea-boa78rms.neonauth.c-11.us-east-2.aws.neon.tech/neondb/auth` |
+| `NEXT_PUBLIC_NEON_DATA_API_URL` | `https://ep-lively-sea-boa78rms.apirest.c-11.us-east-2.aws.neon.tech/neondb/rest/v1` |
+| `NEXT_PUBLIC_UPLOAD_URL` | `https://br-cold-lab-bolgok8p-upload.compute.c-11.us-east-2.aws.neon.tech/` |
+| `SITE_ENV` | `prod` |
+| `BASE_PATH` | leave **empty** (site at the domain root; only GitHub Pages needs `/nlc-glr-resources`) |
 
-**What keeps the move easy (built in from Session 1)**
-- No Cloudflare-only features in the pages themselves; storage and email go through `lib/r2` and `lib/email`.
-- All settings come from environment variables; nothing is hard-coded.
-- Database changes always go through Drizzle migrations in the repo.
+None of these are secrets (they end up in the browser anyway). For a staging copy, build `dev` with the dev values from section 6 and `SITE_ENV=dev`.
+
+**Steps:**
+1. Connect the GitHub repo to the host (or, for plain shared hosting, run the build on the Mac with the values above and upload `out/`).
+2. Point the domain's DNS at the host and turn on HTTPS.
+3. **Tell Neon about the domain** (Claude can do 3a and 3b through the Neon connection):
+   - a. Neon Auth trusted domain on branch `main`: add `https://<domain>` (sign-in is refused from unknown sites).
+   - b. Upload helper on `main`: add `https://<domain>` to `ALLOWED_ORIGINS` (a settings-only redeploy).
+4. Smoke test: create an account, make it admin (`db/make-admin.sql`), add a course with a cover and a lesson video, watch as a student, check progress saves after reload.
+5. Optional: keep GitHub Pages as the staging site, or turn it off (repo Settings → Pages).
+
+**Before real launch (not needed to move hosts):**
+- **Video storage:** Neon's free plan allows 5 GB of data out per month for the whole project, shared with the database. Real use will need either Neon's paid plan or videos moved to a video/file host (Cloudflare R2, Bunny, Mux). Only `src/lib/upload.ts` and `functions/upload/` change.
+- **Certificate emails** and **forgot password** need a small server function (can also be a Neon Function).
+- Tidy URLs (`/courses/foundations/` instead of `?c=`) are possible on hosts that support rewrites; optional.
+
+**Content:** the live database starts empty. Courses typed on the dev site can be copied with Admin → Courses → **Export backup** (dev site) → **Import backup** (live site). Videos/covers uploaded on dev keep working (they live in the dev branch's storage) but should be re-uploaded on the live site before launch so the live site doesn't depend on dev.
 
 ## 18. Session log
 
@@ -540,4 +551,7 @@ The database (Neon) and videos (R2) live on their own services, so only the app 
   - **Cover pictures never crop.** Any shape works. Course page and editor preview show the picture at its own shape; fixed-shape holders (cards, featured box) show the whole picture centered with a soft blurred copy filling the leftover space; small thumbnails use `contain` on the course color. (`CourseCover` `natural` prop, `coverStyle` in `ui.tsx`.)
   - **Notes:** typing a note still pauses the video; **Save note** now plays it again (only if typing was what paused it). Ctrl/⌘+Enter also saves.
   - **Logo:** equal spacing NLC → GLR → bar → RESOURCES (each line trimmed to its capitals with `text-box: trim-both cap alphabetic`, one `gap` per size), and every line truly centered (letter-spacing balanced with matching left padding). Measured: gaps within ~1 px, centers within ~1 px at all three sizes.
+
+- **Confirmed (15:15):** owner uploaded the 152 MB MP4 on the dev site after the PUT fix: works. Next for uploads: deploy the `upload` function to the **main** branch before merging dev → main.
+- **Release to main (16:05):** `upload` function deployed on Neon **main** (same version as dev, URL matches the workflow). Live database checked: tables + `cover_image` column present, empty, demo on. §17 rewritten for the static-export setup (any static host; env values; Neon trusted domain + upload ALLOWED_ORIGINS per new domain). Owner merges `dev` → `main`; after deploy: owner signs up on the live site, Claude makes that account admin on the main database.
 
