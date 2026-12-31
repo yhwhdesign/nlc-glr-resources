@@ -99,7 +99,7 @@ export function CourseEditor() {
           <span className={label}>Cover</span>
           {course.coverImage ? (
             // eslint-disable-next-line @next/next/no-img-element -- static export: plain <img>
-            <img src={assetUrl(course.coverImage)} alt="Cover preview" className="block aspect-[4/3] w-full rounded-[12px] object-cover" />
+            <img src={assetUrl(course.coverImage)} alt="Cover preview" className="block h-auto w-full rounded-[12px]" />
           ) : (
             <div className="display flex aspect-[4/3] items-end rounded-[12px] p-4 text-[30px]" style={{ background: course.coverBg, color: course.coverFg }}>
               {course.coverTitle || "Title"}

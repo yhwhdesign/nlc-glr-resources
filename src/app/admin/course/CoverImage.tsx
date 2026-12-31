@@ -2,7 +2,7 @@
 // ADMIN · COURSE COVER PICTURE.
 // 1) Pick a picture from the repo's assets/ folder (published with the site on every push), or
 // 2) upload one from this computer (stored in Neon storage; handy when you can't push).
-// Remove goes back to the color tile. Best size: 1600 × 1200 (4:3).
+// Remove goes back to the color tile. Any shape: covers are never cropped (see CourseCover).
 import { useEffect, useId, useRef, useState } from "react";
 import { assetUrl } from "@/lib/data";
 import { uploadCover, uploadsEnabled } from "@/lib/upload";
@@ -65,7 +65,7 @@ export function CoverImage({ value, onChange }: { value: string; onChange: (url:
                 className={`h-12 w-16 overflow-hidden rounded-md border-2 ${value === src ? "border-charcoal" : "border-mist"}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- static export: plain <img> */}
-                <img src={assetUrl(src)} alt="" className="h-full w-full object-cover" />
+                <img src={assetUrl(src)} alt="" className="h-full w-full bg-charcoal object-contain" />
               </button>
             ))}
           </div>
@@ -102,7 +102,7 @@ export function CoverImage({ value, onChange }: { value: string; onChange: (url:
           Remove picture (use the color)
         </button>
       )}
-      <p className="text-xs text-muted">Best at 1600 × 1200 (4:3). Edges may be trimmed to fit.</p>
+      <p className="text-xs text-muted">Any shape works: the whole picture always shows. Wide pictures (like 1200 × 630) look best.</p>
       {error && <p role="alert" className="text-[13px] font-medium text-[#B3261E]">{error}</p>}
     </div>
   );

@@ -121,14 +121,24 @@ function Player({ course, lesson, next }: { course: Course; lesson: Lesson; next
     if (!playing && time >= duration) setTime(0);
     setPlaying((p) => !p);
   }
+  // Typing a note pauses the video; saving it plays again, but only if typing was what paused it.
+  const resumeAfterNote = useRef(false);
   function pauseForTyping() {
+    const wasPlaying = hasVideo ? !!videoRef.current && !videoRef.current.paused : playing;
+    if (!wasPlaying) return;
+    resumeAfterNote.current = true;
     if (hasVideo) videoRef.current?.pause();
-    else if (playing) togglePlay();
+    else togglePlay();
   }
   function saveNote() {
     if (!draft.trim()) return;
     addNote(lesson, time, draft);
     setDraft("");
+    if (resumeAfterNote.current) {
+      resumeAfterNote.current = false;
+      if (hasVideo) void videoRef.current?.play();
+      else if (!playing) togglePlay();
+    }
   }
 
   return (
@@ -288,12 +298,18 @@ function Player({ course, lesson, next }: { course: Course; lesson: Lesson; next
                 rows={3}
                 value={draft}
                 onFocus={pauseForTyping}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault();
+                    saveNote();
+                  }
+                }}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Type a thought, a verse, a question…"
                 className="resize-none bg-transparent text-base leading-normal outline-none"
               />
               <div className="flex items-center justify-between gap-2.5">
-                <span className="text-xs text-muted">Video pauses while you type</span>
+                <span className="text-xs text-muted">Video pauses while you type and plays again when you save</span>
                 <button type="button" onClick={saveNote} className="btn h-10 min-h-0 bg-navy px-4 text-[13px] text-off">Save note</button>
               </div>
             </div>

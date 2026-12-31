@@ -165,7 +165,7 @@ flowchart TD
 - **Resume:** opens where you left off.
 - **Saving progress:** every 10 seconds of watching, on pause, after seeking, and when you leave.
 - **Completion:** a lesson completes at 90% watched or with **Mark complete**. When every lesson in a course is done, a certificate is issued.
-- **Notes tab:** "New note at mm:ss" (the video pauses when you start typing), notes sorted by time, tap a time to jump, ✕ to delete.
+- **Notes tab:** "New note at mm:ss" (the video pauses when you start typing and plays again on Save note; Ctrl/⌘+Enter saves), notes sorted by time, tap a time to jump, ✕ to delete.
 - **Lessons tab:** the outline with checkmarks; the current lesson is highlighted.
 - **Reads:** `useAllCourses()`, `useSession()`, `useAccess()`, `useProgress()`, `useNotes()`, `useCertificates()`.
 - **Saves:** `saveProgress()`, `markComplete()`, `addNote()`, `deleteNote()`.
