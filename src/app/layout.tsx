@@ -9,7 +9,7 @@ import "@fontsource/outfit/500.css";
 import "@fontsource/outfit/600.css";
 import "@fontsource/crimson-text/400-italic.css";
 import "./globals.css";
-import { EnvBanner } from "@/components/ui";
+import { EnvBanner } from "@/components/EnvBanner";
 
 export const metadata: Metadata = {
   title: { default: "NLC GLR Resources", template: "%s · NLC GLR Resources" },

@@ -21,6 +21,7 @@ export const courses: Course[] = [
     coverTitle: "Foundations",
     summary: "[Course summary.] The starting point for following Jesus and finding your place at NLC.",
     accessType: "free",
+    isPublished: true,
     coverBg: "#0D2E49",
     coverFg: "#F7F7F7",
     lessons: lessons("foundations", [
@@ -34,6 +35,7 @@ export const courses: Course[] = [
     coverTitle: "Life Groups 101",
     summary: "[Course summary.] How Life Groups work and how to host one well.",
     accessType: "free",
+    isPublished: true,
     coverBg: "#61A9BC",
     coverFg: "#23201F",
     lessons: lessons("life-groups-101", [
@@ -46,6 +48,7 @@ export const courses: Course[] = [
     coverTitle: "Serving Well",
     summary: "[Course summary.] Finding where you fit on a team.",
     accessType: "free",
+    isPublished: true,
     coverBg: "#3A3534",
     coverFg: "#F7F7F7",
     lessons: lessons("serving-well", [
@@ -58,6 +61,7 @@ export const courses: Course[] = [
     coverTitle: "Lead Like Jesus",
     summary: "[Course summary.] Leadership the way Jesus did it.",
     accessType: "members",
+    isPublished: true,
     coverBg: "#2F6F82",
     coverFg: "#F7F7F7",
     lessons: lessons("lead-like-jesus", [

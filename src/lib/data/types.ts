@@ -10,8 +10,10 @@ export interface Lesson {
   title: string;
   summary: string;
   durationSec: number;
-  /** Path/key of the video file. Empty while we only have placeholders. */
+  /** Path/key of the video file once uploads exist (R2). Empty for now. */
   videoKey: string;
+  /** Direct link to an .mp4 the admin pasted in. Empty = stand-in player. */
+  videoUrl?: string;
   order: number;
 }
 
@@ -22,6 +24,8 @@ export interface Course {
   coverTitle: string;
   summary: string;
   accessType: AccessType;
+  /** Only published courses show to students */
+  isPublished: boolean;
   /** Tile colors until real cover images exist */
   coverBg: string;
   coverFg: string;
@@ -56,4 +60,9 @@ export interface Certificate {
   code: string;
   issuedAt: string;
   emailCount: number;
+}
+
+export interface SiteSettings {
+  /** true = sample courses and learners (demo). false = only content entered in admin. */
+  demo: boolean;
 }

@@ -48,14 +48,3 @@ export function CourseCard({ course, href }: { course: Course; href: string }) {
     </Link>
   );
 }
-
-/** Thin strip at the top of every page: says which site you're on and that data is sample-only. */
-export function EnvBanner() {
-  const env = process.env.NEXT_PUBLIC_SITE_ENV;
-  const label = env === "prod" ? "Preview site" : env === "dev" ? "DEV site" : "Local";
-  return (
-    <div className={`px-4 py-1.5 text-center text-xs font-medium tracking-wide ${env === "dev" ? "bg-[#8a5a00] text-off" : "bg-navy text-mist"}`}>
-      {label} · sample data only · progress and notes are saved in this browser
-    </div>
-  );
-}

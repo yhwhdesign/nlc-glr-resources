@@ -20,6 +20,8 @@
 | Static demo app on GitHub Pages (all 7 designed screens, sample data, browser storage) | ✅ Built and tested locally |
 | GitHub repo + Pages (main = live, dev = /dev/) | ⬜ Push from Terminal (section 0) |
 | Architecture doc (`docs/ARCHITECTURE.md`) | ✅ Done |
+| Repo pushed (`main` + `dev`) | ✅ Done 2026-12-30 |
+| Admin **Demo data** switch + course/lesson editor + export/import | ✅ Built (on `dev`) |
 | Accounts (Neon, Resend; hosting TBD) | ⬜ Needed for Phase 1B |
 | Real backend (Phases 1B–7) | ⬜ Waiting on a server (hosting decision) |
 | Go-live (Phase 8) | ⬜ After build and testing |
@@ -198,8 +200,8 @@ ADMIN_EMAILS=
 docs/ARCHITECTURE.md  what each page does and how it talks to the others
 src/app/
   welcome/                    the gate (sign in / create account)
-  (student)/                  home, courses/[slug], learn/[slug]/[lesson], my-learning, profile
-  admin/                      learners (access locks), courses
+  (student)/                  home, course (?c=), lesson (?c=&l=), my-learning, profile
+  admin/                      learners (access locks), courses (list/add/export), course (?c= editor), Demo data switch
   layout.tsx, globals.css     fonts, design tokens, environment banner
 src/components/               Logo, SiteHeader, SiteFooter, RequireSignIn, ui (cards, progress bar…)
 src/lib/data/                 THE data layer: types, sample data, catalog, browser store, functions
@@ -238,7 +240,7 @@ project-state.md              this doc
 | Lesson player + timestamped notes (desktop) | ✅ Designed |
 | Lesson player + notes (phone) | ✅ Designed |
 | Admin: Learners (locks, progress, certificates) | ✅ Designed |
-| Admin: Courses & video upload | ⬜ Design during Phase 3 |
+| Admin: Courses list + course/lesson editor (video by link) | ✅ Built 2026-12-30 (upload to R2 comes in Phase 3) |
 | Admin: Site content editor | ⬜ Design during Phase 5 |
 | Course detail page | ⬜ Design during Phase 3 |
 | Certificate PDF layout | 🟡 Mocked; finalize in Phase 6 |
@@ -295,7 +297,12 @@ Estimates are in evening work sessions. **Total: about 8–12 sessions.**
 - [x] Welcome gate (demo sign-in), home, course detail, lesson player with timestamped notes, My Learning, profile, admin learners (working locks), admin courses
 - [x] Data layer with sample data + browser storage, made to swap for Neon later
 - [x] Pages workflow (main + dev), CI workflow, README, `docs/ARCHITECTURE.md`
-- [ ] Pushed to GitHub, Pages turned on, both sites checked on a phone and a desktop
+- [x] Pushed to GitHub (`main` + `dev`)
+- [ ] Pages turned on, both sites checked on a phone and a desktop
+- [x] Admin **Demo data** switch: ON = sample content, OFF = empty site filled only from admin (each mode keeps its own saved data)
+- [x] Admin course editor: add/edit/reorder/publish courses; add/edit/reorder/delete lessons; lessons can play a pasted .mp4 link
+- [x] Export / Import backup of entered courses (the bridge into Neon later)
+- [x] Course and lesson pages moved to `/course/?c=` and `/lesson/?c=&l=` so admin-added courses work on Pages
 
 ### Phase 1B — Server foundation (when hosting is decided; 1 session)
 - [ ] Pick the host (church's Node host, or free Cloudflare Workers, section 17); connect the repo: `main` → live, `dev` → dev
@@ -370,6 +377,10 @@ See the launch checklist in section 15.
 | 2026-12-30 | Demo sign-in + browser storage on Pages; every page goes through `src/lib/data` | Keeps the backend swap to one folder |
 | 2026-12-30 | Fonts self-hosted from npm (@fontsource) instead of Google | No outside requests; works on any host |
 | 2026-12-30 | Next.js 16, Tailwind 4, Node 24 in CI | Current versions at build time |
+| 2026-12-30 | Admin "Demo data" switch; demo and live data kept separately | Owner wants the same site with no demo content, filled in from admin |
+| 2026-12-30 | Content entered in admin is saved in the browser until a database exists; Export/Import backup added | No server on Pages; backups protect the work and feed the Neon import |
+| 2026-12-30 | Query-string URLs (`/course/?c=`, `/lesson/?c=&l=`) | Pages can't serve pages created after the build; tidy URLs can return on real hosting |
+| 2026-12-30 | Lessons accept a direct .mp4 link for now | Real videos without uploads; R2 uploads come with the backend |
 
 ## 14. Open questions
 
@@ -473,3 +484,14 @@ The database (Neon) and videos (R2) live on their own services, so only the app 
 - Added the Pages workflow (`main` at the root, `dev` at `/dev/`), the CI workflow, README, `.env.example`, and `docs/ARCHITECTURE.md` (page-by-page map).
 - Delivered as `nlc-glr-resources.zip` (for `~/Dev/NLC/`); owner pushes it from Terminal (section 0).
 - **Next:** push, turn on Pages, check both sites. Then decide on hosting so Phase 1B (Neon + real sign-in) can start.
+
+### 2026-12-30 — Session 2: Demo data switch + course editor
+- Repo pushed by owner (`main` + `dev`).
+- Added a **Demo data** switch to the admin sidebar. Off = the same site with no sample content; courses come only from admin.
+- Built **Admin → Courses & videos** (add, reorder, publish badge, export/import backup) and **Edit course** (details, cover color, publish, lessons with optional .mp4 link).
+- Lesson player plays real video when a link is set; stand-in player otherwise. Note marks moved to a timeline under the video (click to jump).
+- Course/lesson URLs changed to `?c=` / `?c=&l=` so admin-added courses work on GitHub Pages.
+- Empty states for home, course, lesson and admin learners. "Reset demo data" is now "Clear all saved data" (two clicks, warns about entered courses).
+- Tested in a browser: switch on/off, create course + lessons, publish, student view, real video playback with notes and saved progress, export, switching back to demo.
+- `docs/ARCHITECTURE.md` updated for all of the above.
+- **Reminder:** with demo off, entered courses live only in the browser they were typed in until Neon is connected. Export a backup regularly.

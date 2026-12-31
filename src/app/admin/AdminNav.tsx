@@ -12,7 +12,8 @@ export function AdminNav() {
   return (
     <nav aria-label="Admin" className="flex flex-col gap-1">
       {items.map((i) => {
-        const active = path === i.href || path === i.href.slice(0, -1);
+        const active =
+          path === i.href || path === i.href.slice(0, -1) || (i.href === "/admin/courses/" && path.startsWith("/admin/course"));
         return (
           <Link
             key={i.href}

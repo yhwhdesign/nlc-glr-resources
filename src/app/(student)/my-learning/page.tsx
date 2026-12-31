@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { ProgressBar, PlayIcon } from "@/components/ui";
 import {
-  courseStats, formatTime, getCourse, getCourses, getLesson, useCertificates, useNotes, useProgress, useSession,
+  courseHref, courseStats, findCourse, findLesson, formatTime, lessonHref, useAllCourses, useCertificates, useNotes, useProgress, useSession,
 } from "@/lib/data";
 
 export default function MyLearningPage() {
@@ -12,7 +12,8 @@ export default function MyLearningPage() {
   const progress = useProgress();
   const notes = useNotes();
   const certs = useCertificates();
-  const courses = getCourses().map((c) => ({ c, s: courseStats(c, progress) }));
+  const all = useAllCourses();
+  const courses = all.map((c) => ({ c, s: courseStats(c, progress) }));
   const mine = courses.filter(({ s }) => s.started);
   const inProgress = mine.filter(({ s }) => s.done < s.total);
   const lessonsDone = Object.values(progress).filter((p) => p.completedAt).length;
@@ -47,8 +48,8 @@ export default function MyLearningPage() {
 
       <div className="grid gap-7 lg:grid-cols-[2fr_1fr]">
         <div className="flex min-w-0 flex-col gap-7">
-          {resume ? (
-            <Link href={`/learn/${resume.c.slug}/${resume.s.resume.id}/`} className="grid overflow-hidden rounded-[18px] bg-card sm:grid-cols-[1.2fr_1fr]">
+          {resume && resume.s.resume ? (
+            <Link href={lessonHref(resume.c.slug, resume.s.resume.id)} className="grid overflow-hidden rounded-[18px] bg-card sm:grid-cols-[1.2fr_1fr]">
               <div className="relative min-h-[200px]" style={{ background: resume.c.coverBg, color: resume.c.coverFg }}>
                 <span className="display absolute bottom-5 left-6 text-[44px]">{resume.c.coverTitle}</span>
                 <span className="absolute right-5 top-5 flex h-14 w-14 items-center justify-center rounded-full bg-off text-charcoal"><PlayIcon /></span>
@@ -74,7 +75,7 @@ export default function MyLearningPage() {
             {mine.length === 0 && <p className="text-mist">Courses you start will show up here.</p>}
             <div className="flex flex-col gap-3">
               {mine.map(({ c, s }) => (
-                <Link key={c.slug} href={`/courses/${c.slug}/`} className="flex items-center gap-4 rounded-[14px] bg-card p-3.5 pr-5">
+                <Link key={c.slug} href={courseHref(c.slug)} className="flex items-center gap-4 rounded-[14px] bg-card p-3.5 pr-5">
                   <span className="display flex h-16 w-24 flex-none items-end rounded-[10px] p-2 text-[15px]" style={{ background: c.coverBg, color: c.coverFg }}>{c.coverTitle}</span>
                   <span className="flex min-w-0 flex-1 flex-col gap-2">
                     <span className="flex justify-between gap-3">
@@ -98,10 +99,11 @@ export default function MyLearningPage() {
             {recent.length === 0 && <p className="text-[15px] text-muted">Notes you take during lessons show up here.</p>}
             <div className="flex flex-col gap-3">
               {recent.map((n) => {
-                const course = getCourse(n.courseSlug);
-                const lesson = getLesson(n.courseSlug, n.lessonId);
+                const course = findCourse(all, n.courseSlug);
+                const lesson = findLesson(all, n.courseSlug, n.lessonId);
+                if (!course || !lesson) return null;
                 return (
-                  <Link key={n.id} href={`/learn/${n.courseSlug}/${n.lessonId}/`} className="flex flex-col gap-1.5 rounded-xl bg-white px-4 py-3.5">
+                  <Link key={n.id} href={lessonHref(n.courseSlug, n.lessonId)} className="flex flex-col gap-1.5 rounded-xl bg-white px-4 py-3.5">
                     <span className="text-xs font-semibold tracking-[1px] text-teal-dark">
                       {course?.coverTitle.toUpperCase()} · L{lesson?.order} · {formatTime(n.timestampSec)}
                     </span>
@@ -120,7 +122,7 @@ export default function MyLearningPage() {
                 <div key={c.code} className="flex items-center gap-3.5 rounded-xl bg-off/5 p-3">
                   <span className="flex h-11 w-11 items-center justify-center rounded-[10px] bg-teal text-charcoal">★</span>
                   <span className="flex flex-1 flex-col">
-                    <span className="font-medium">{getCourse(c.courseSlug)?.title}</span>
+                    <span className="font-medium">{findCourse(all, c.courseSlug)?.title ?? "Removed course"}</span>
                     <span className="text-[13px] text-mist">Earned {new Date(c.issuedAt).toLocaleDateString()} · {c.code}</span>
                   </span>
                 </div>

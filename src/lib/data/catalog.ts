@@ -1,25 +1,37 @@
-// Course catalog + formatting helpers. Safe to use on the server (at build time)
-// and in the browser. Today the catalog is sample data; later it is read from Neon.
-import { courses } from "./sample";
+// Pure helpers for finding courses/lessons in a list and formatting times.
+// No storage here, so they're safe anywhere.
 import type { Course, Lesson } from "./types";
 
-// ---------- Courses (read-only catalog) ----------
-export function getCourses(): Course[] {
-  return courses;
+export function findCourse(list: Course[], slug: string | null | undefined): Course | undefined {
+  return slug ? list.find((c) => c.slug === slug) : undefined;
 }
-export function getCourse(slug: string): Course | undefined {
-  return courses.find((c) => c.slug === slug);
+export function findLesson(list: Course[], slug: string | null | undefined, lessonId: string | null | undefined): Lesson | undefined {
+  return findCourse(list, slug)?.lessons.find((l) => l.id === lessonId);
 }
-export function getLesson(slug: string, lessonId: string): Lesson | undefined {
-  return getCourse(slug)?.lessons.find((l) => l.id === lessonId);
-}
-export function getNextLesson(slug: string, lessonId: string): Lesson | undefined {
-  const list = getCourse(slug)?.lessons ?? [];
-  const i = list.findIndex((l) => l.id === lessonId);
-  return i >= 0 ? list[i + 1] : undefined;
+export function findNextLesson(list: Course[], slug: string, lessonId: string): Lesson | undefined {
+  const lessons = findCourse(list, slug)?.lessons ?? [];
+  const i = lessons.findIndex((l) => l.id === lessonId);
+  return i >= 0 ? lessons[i + 1] : undefined;
 }
 
-// ---------- Helpers ----------
+/** "Foundations of Faith" -> "foundations-of-faith" */
+export function slugify(text: string): string {
+  return (
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48) || "course"
+  );
+}
+
+// ---------- Links (one place, so URLs are easy to change later) ----------
+export const courseHref = (slug: string) => `/course/?c=${encodeURIComponent(slug)}`;
+export const lessonHref = (slug: string, lessonId: string) =>
+  `/lesson/?c=${encodeURIComponent(slug)}&l=${encodeURIComponent(lessonId)}`;
+export const editCourseHref = (slug: string) => `/admin/course/?c=${encodeURIComponent(slug)}`;
+
+// ---------- Formatting ----------
 export function formatTime(totalSec: number): string {
   const s = Math.max(0, Math.floor(totalSec));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
