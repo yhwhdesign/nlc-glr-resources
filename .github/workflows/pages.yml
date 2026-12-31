@@ -53,6 +53,8 @@ jobs:
         env:
           NEXT_PUBLIC_NEON_AUTH_URL: ${{ vars.NEON_AUTH_URL_PROD }}
           NEXT_PUBLIC_NEON_DATA_API_URL: ${{ vars.NEON_DATA_API_URL_PROD }}
+          # Video upload helper (Neon Function on the main branch). Not a secret.
+          NEXT_PUBLIC_UPLOAD_URL: https://br-cold-lab-bolgok8p-upload.compute.c-11.us-east-2.aws.neon.tech/
         run: |
           npm ci
           BASE_PATH="/$REPO" SITE_ENV=prod npm run build
@@ -63,6 +65,8 @@ jobs:
         env:
           NEXT_PUBLIC_NEON_AUTH_URL: ${{ vars.NEON_AUTH_URL_DEV }}
           NEXT_PUBLIC_NEON_DATA_API_URL: ${{ vars.NEON_DATA_API_URL_DEV }}
+          # Video upload helper (Neon Function on the dev branch). Not a secret.
+          NEXT_PUBLIC_UPLOAD_URL: https://br-curly-wildflower-boe9kilf-upload.compute.c-11.us-east-2.aws.neon.tech/
         run: |
           npm ci
           BASE_PATH="/$REPO/dev" SITE_ENV=dev npm run build

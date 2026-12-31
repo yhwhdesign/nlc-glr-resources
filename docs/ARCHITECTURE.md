@@ -3,7 +3,7 @@
 What each page does, who can see it, what data it reads and saves, and how the pages talk to each other.
 **Keep this updated whenever a page or data function is added or changed.**
 
-Last updated: 2026-12-31 (connected the Neon database: real accounts + shared data)
+Last updated: 2026-12-31 (video link or upload; Neon database connected)
 
 ---
 
@@ -67,11 +67,15 @@ On page load, `AuthGate` asks Neon who's signed in, creates their profile row th
 
 **Demo data** (switch ON) is always a sandbox in the browser: sample courses, and any progress or notes made while demo is on stay local. With the database connected, the switch itself is saved in the database, so it's the same for everyone.
 
+### Video uploads (temporary)
+The site has no server, so uploads use a tiny **Neon Function** (`functions/upload/`, one per branch):
+browser → function (checks sign-in token + admin role) → returns a one-time upload form → browser uploads straight to Neon storage (public `videos` bucket) → lesson saves the video address. Its address comes from `NEXT_PUBLIC_UPLOAD_URL`. Without it, the Upload option is greyed out.
+
 ### Later: hosting with a server (when the church provides it)
 
 The database, accounts and security rules stay exactly as they are. A server only adds what a browser can't do safely on its own:
 - **Certificate emails** through Resend.
-- **Video uploads** into R2.
+- **Video storage** off Neon (R2 or similar) before launch. Uploads work now through a temporary Neon Function (above).
 - A **"forgot password"** screen (Neon Auth supports it; just not built yet).
 
 Pointing the host at the repo is covered in `project-state.md` §17.
@@ -153,7 +157,9 @@ flowchart TD
 
 ### `/lesson/?c=&l=`: lesson player + notes
 - **Video:**
-  - If the lesson has a **video link** (.mp4), it plays the real video with normal controls. Length comes from the video itself.
+  - **Uploaded videos, .mp4 links and Dropbox links** play in our own player with normal controls. Length comes from the video itself.
+  - **YouTube, Vimeo and Google Drive links** play in that site's player inside the page. The timeline is hidden; students use **Mark complete**.
+  - `resolveVideo()` in `src/lib/video.ts` decides which.
   - If not, a **stand-in player** runs a clock (speed 1×/2×/10×), so everything else behaves the same.
 - **Timeline** under the video: progress plus a white mark for every note. Click a mark to jump there.
 - **Resume:** opens where you left off.
@@ -203,7 +209,11 @@ flowchart TD
   - who can watch (Everyone / Members only)
   - cover color (5 brand colors)
   - **Publish** switch (drafts are hidden from students)
-- **Lessons:** add (title, minutes, optional .mp4 link), edit (title, minutes, link, summary), ↑ ↓ reorder, delete.
+- **Lessons:** add (title, minutes, video), edit (title, minutes, video, summary), ↑ ↓ reorder, delete.
+- **Video switch (`VideoSource.tsx`):** "Paste a link" or "Upload a file".
+  - Link → saved as-is; `src/lib/video.ts` decides how it plays (own player for .mp4/Dropbox/uploads; embedded player for YouTube, Vimeo, Google Drive).
+  - Upload → `src/lib/upload.ts` asks the `upload` Neon Function (with the admin's sign-in token) for a one-time upload form, sends the file straight to the `videos` bucket with a progress bar, then saves the file's address as the lesson's video. Minutes fill in from the file.
+  - Replacing a video, deleting a lesson, or deleting a course also deletes uploaded files (`deleteUploadedVideo`).
 - **Delete course** (two clicks).
 - Every change saves as you type.
 - **Saves:** `updateCourse()`, `deleteCourse()`, `addLesson()`, `updateLesson()`, `moveLesson()`, `deleteLesson()`.
@@ -313,7 +323,7 @@ All in `db/schema.sql`. Admins are people whose `profiles.role` is `admin` (set 
 | `useAccess` / `toggleAccess` | `course_access` |
 | `useLearners` / `useLearnerProgress` | `profiles`, `lesson_progress` (admin) |
 
-**Still needs a server later:** certificate **emails** (Resend), video **uploads** (R2), "forgot password" screen. **Moving to the church's host:** connect the repo; keep the same two Neon addresses as environment variables; optionally remove `output: "export"` once server features are added.
+**Still needs a server later:** certificate **emails** (Resend), moving videos off Neon's free storage, "forgot password" screen. **Moving to the church's host:** connect the repo; keep the same two Neon addresses as environment variables; optionally remove `output: "export"` once server features are added.
 
 ## 8. Adding a new page: checklist
 

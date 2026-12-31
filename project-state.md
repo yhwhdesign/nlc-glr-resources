@@ -265,6 +265,13 @@ project-state.md              this doc
 
 ## 10. Video plan
 
+**Right now (temporary, 2026-12-31):** each lesson's video is either a **link** or an **upload** (switch in the admin lesson form).
+- **Links:** `.mp4` and Dropbox share links play in our own player (progress and note times tracked). YouTube, Vimeo and Google Drive links play in that site's player inside the page; students tap "Mark complete" and note times aren't tracked. Drive files must be shared as "Anyone with the link".
+- **Uploads:** go to Neon storage, in the public `videos` bucket on each branch (dev and main). The `upload` Neon Function (`functions/upload/`) checks the caller is an admin and returns a one-time upload form (MP4/WebM/MOV, up to 2 GB). Replacing or deleting a lesson's video deletes the old file.
+- **Limit:** Neon free plan = 5 GB storage and **5 GB of data out per month for the whole project (shared with the database)**. Heavy watching can use it up and pause the site until next month. The owner agreed this is temporary and will tell the client. **Before launch:** move videos to real hosting (R2/Bunny/Mux, see below) and drop or repoint the upload helper.
+
+Original plan (for launch):
+
 - **Format:** MP4, H.264, AAC audio, 1080p (or 720p for talking-head videos), "fast start" so playback begins before the whole file loads.
 - Compress before uploading:
   `ffmpeg -i in.mov -c:v libx264 -crf 23 -preset slow -vf "scale=-2:1080" -c:a aac -b:a 128k -movflags +faststart out.mp4`
@@ -363,6 +370,7 @@ See the launch checklist in section 15.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | Lesson video = link **or** upload. Uploads go to Neon storage (public bucket) via a small Neon Function that checks for an admin | Owner wants uploads now; Neon needs no new account. Temporary: 5 GB/month data-out limit, move before launch |
 | 2026-12-12 | Theme from newlifechurch.tv; layout ideas from mynuvie.com | Matches the church's brand |
 | 2026-12-12 | Centered logo, menu split left/right; hamburger on small screens; no search box; no ticker for now | Owner's direction |
 | 2026-12-12 | Sign-in gate in front of everything; campus photo heavily faded behind it | Owner's direction |
@@ -442,6 +450,7 @@ See the launch checklist in section 15.
 
 ## 16. Free-tier watch-outs
 
+- **Neon video uploads (temporary):** 5 GB storage and 5 GB data out per month per project, shared with the database. If video watching uses it up, the whole site (database too) pauses until the next month. Check usage on the Neon project page. Move videos off Neon before launch.
 - **Workers 10 ms CPU per request (free):** page rendering and PDF generation could hit it. Options: cache more pages, generate PDFs in a background step, or move to Workers Paid ($5/month).
 - **R2 holds 10 GB free:** compress videos (section 10); the admin page shows usage.
 - **Resend sends 100 emails a day free:** fine for certificates; queue them if a big group finishes at once.
@@ -514,3 +523,12 @@ The database (Neon) and videos (R2) live on their own services, so only the app 
 - Tested: lint, types, build; browser-only mode unchanged; with Neon addresses set, the real sign-in form appears and errors are handled. Not yet tested against a real Neon project (owner creates it).
 - **Next:** owner follows `docs/NEON-SETUP.md`; then test together on the dev site (including iPhone Safari sign-in after reload).
 - Later the same day: owner connected the Neon connector. Created project `nlc-glr-resources` (AWS US East 2, Postgres 18) with branch `main`; turned on Neon Auth (Better Auth) and the Data API; ran `db/schema.sql` (verified: 8 tables, RLS on all, 17 policies, no anonymous access); added trusted domain `https://yhwhdesign.github.io`; created branch `dev` (it got its own Auth + Data API URLs and the same tables). Wrote `.env.local` (dev URLs) on the Mac. Couldn't test sign-in from the cloud workspace (its network blocks Neon), so testing happens in the browser.
+
+### 2026-12-31 — Session 4: course page fix + video uploads
+- Fixed: on the student course page a long summary made the cover stretch and overlap the Lessons list (columns now stay at their own height; summary wraps, keeps line breaks). The header menu also stays on one line at mid widths.
+- Admin courses page now says "Saved in the database" when connected.
+- Checked course/lesson/publish saving against the dev database: works (test course "DB Test Course" is on dev; delete it when done).
+- **Video link or upload:** new switch in the admin lesson form (add and edit). Links handle .mp4, Dropbox, YouTube, Vimeo, Google Drive. Uploads go to Neon storage through the `upload` Neon Function (deployed on **dev**; deploy to **main** before merging). Minutes fill in from the uploaded file. Deleting a lesson/course or replacing a video deletes the uploaded file.
+- New: `src/lib/upload.ts`, `src/lib/video.ts`, `src/app/admin/course/VideoSource.tsx`, `functions/upload/`. Workflow passes `NEXT_PUBLIC_UPLOAD_URL` per branch (not a secret, so it's written in the workflow).
+- **Next:** owner pushes to `dev`, tests an upload on the dev site; then deploy the function to main and merge.
+

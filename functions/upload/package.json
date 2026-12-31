@@ -1,0 +1,14 @@
+{
+  "name": "nlc-glr-upload-function",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild index.ts --bundle --minify --platform=node --target=node24 --format=esm --outfile=dist/index.mjs"
+  },
+  "dependencies": {
+    "jose": "^6.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

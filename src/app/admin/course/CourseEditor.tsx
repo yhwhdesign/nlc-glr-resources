@@ -3,12 +3,15 @@
 // (add, edit, reorder, delete). Every change saves as you type.
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   addLesson, courseHref, coverPalette, deleteCourse, deleteLesson, findCourse, moveLesson, updateCourse, updateLesson,
   useAllCourses, useSettings,
 } from "@/lib/data";
 import type { Lesson } from "@/lib/data";
+import { deleteUploadedVideo } from "@/lib/upload";
+import { videoLabel } from "@/lib/video";
+import { VideoSource } from "./VideoSource";
 
 const label = "text-xs font-semibold uppercase tracking-[1px] text-muted";
 const input = "h-11 rounded-lg border border-mist bg-white px-3";
@@ -24,6 +27,8 @@ export function CourseEditor() {
   const [lt, setLt] = useState("");
   const [lm, setLm] = useState("10");
   const [lv, setLv] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const onBusy = useCallback((b: boolean) => setUploading(b), []);
 
   if (demo || !course) {
     return (
@@ -37,7 +42,7 @@ export function CourseEditor() {
 
   function addNewLesson(e: React.FormEvent) {
     e.preventDefault();
-    if (!course || !lt.trim()) return;
+    if (!course || !lt.trim() || uploading) return;
     addLesson(course.slug, lt, Number(lm) || 10, lv);
     setLt("");
     setLv("");
@@ -117,34 +122,42 @@ export function CourseEditor() {
           <LessonRow key={l.id} slug={course.slug} lesson={l} first={i === 0} last={i === course.lessons.length - 1} />
         ))}
 
-        <form onSubmit={addNewLesson} className={`${card} flex flex-wrap items-end gap-3`}>
-          <div className="flex min-w-[200px] flex-[2] flex-col gap-1.5">
-            <label htmlFor="l-title" className={label}>New lesson title</label>
-            <input id="l-title" className={input} value={lt} onChange={(e) => setLt(e.target.value)} placeholder="e.g. Prayer: talking with God" />
+        <form onSubmit={addNewLesson} className={`${card} flex flex-col gap-4`}>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex min-w-[200px] flex-[2] flex-col gap-1.5">
+              <label htmlFor="l-title" className={label}>New lesson title</label>
+              <input id="l-title" className={input} value={lt} onChange={(e) => setLt(e.target.value)} placeholder="e.g. Prayer: talking with God" />
+            </div>
+            <div className="flex w-28 flex-col gap-1.5">
+              <label htmlFor="l-min" className={label}>Minutes</label>
+              <input id="l-min" type="number" min={1} className={input} value={lm} onChange={(e) => setLm(e.target.value)} />
+            </div>
           </div>
-          <div className="flex w-28 flex-col gap-1.5">
-            <label htmlFor="l-min" className={label}>Minutes</label>
-            <input id="l-min" type="number" min={1} className={input} value={lm} onChange={(e) => setLm(e.target.value)} />
+          <VideoSource
+            value={lv}
+            onBusyChange={onBusy}
+            onChange={(url, sec) => {
+              setLv(url);
+              if (sec) setLm(String(Math.max(1, Math.round(sec / 60))));
+            }}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-muted">The video is optional. You can add it later with Edit. Without one, students see a placeholder player.</p>
+            <button type="submit" disabled={!lt.trim() || uploading} className="btn bg-teal text-charcoal disabled:opacity-50">
+              {uploading ? "Wait for upload…" : "+ Add lesson"}
+            </button>
           </div>
-          <div className="flex min-w-[220px] flex-[2] flex-col gap-1.5">
-            <label htmlFor="l-video" className={label}>Video link (.mp4, optional)</label>
-            <input id="l-video" type="url" className={input} value={lv} onChange={(e) => setLv(e.target.value)} placeholder="https://…/lesson.mp4" />
-          </div>
-          <button type="submit" className="btn bg-teal text-charcoal">+ Add lesson</button>
         </form>
-        <p className="text-xs text-muted">
-          Video links must point straight to a video file (ending in .mp4). YouTube/Vimeo page links won&apos;t play here yet.
-          Without a link, students get the stand-in player.
-        </p>
       </section>
 
       {/* DANGER ZONE */}
       <section className={`${card} flex flex-wrap items-center justify-between gap-3`}>
-        <span className="text-sm text-muted">Deleting a course removes it and its lessons from this browser.</span>
+        <span className="text-sm text-muted">Deleting a course removes it, its lessons, and any uploaded videos.</span>
         <button
           type="button"
           onClick={() => {
             if (!confirmDelete) return setConfirmDelete(true);
+            course.lessons.forEach((l) => void deleteUploadedVideo(l.videoUrl));
             deleteCourse(course.slug);
             router.push("/admin/courses/");
           }}
@@ -165,12 +178,15 @@ function LessonRow({ slug, lesson, first, last }: { slug: string; lesson: Lesson
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F4F3F1] text-[13px] font-semibold">{lesson.order}</span>
         <span className="flex min-w-[160px] flex-1 flex-col">
           <span className="font-medium">{lesson.title || "Untitled lesson"}</span>
-          <span className="text-xs text-muted">{Math.round(lesson.durationSec / 60)} min · {lesson.videoUrl ? "Video linked" : "No video yet"}</span>
+          <span className="text-xs text-muted">{Math.round(lesson.durationSec / 60)} min · {videoLabel(lesson.videoUrl)}</span>
         </span>
         <button type="button" className={small} aria-label="Move lesson up" disabled={first} onClick={() => moveLesson(slug, lesson.id, -1)}>↑</button>
         <button type="button" className={small} aria-label="Move lesson down" disabled={last} onClick={() => moveLesson(slug, lesson.id, 1)}>↓</button>
         <button type="button" className={small} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done" : "Edit"}</button>
-        <button type="button" className={`${small} text-[#B3261E]`} onClick={() => deleteLesson(slug, lesson.id)}>Delete</button>
+        <button type="button" className={`${small} text-[#B3261E]`} onClick={() => {
+            void deleteUploadedVideo(lesson.videoUrl);
+            deleteLesson(slug, lesson.id);
+          }}>Delete</button>
       </div>
       {open && (
         <div className="grid gap-3 border-t border-[#EFEDEA] p-4 md:grid-cols-2">
@@ -189,9 +205,15 @@ function LessonRow({ slug, lesson, first, last }: { slug: string; lesson: Lesson
               onChange={(e) => updateLesson(slug, lesson.id, { durationSec: Math.max(1, Number(e.target.value) || 1) * 60 })}
             />
           </div>
-          <div className="flex flex-col gap-1.5 md:col-span-2">
-            <label htmlFor={`v-${lesson.id}`} className={label}>Video link (.mp4)</label>
-            <input id={`v-${lesson.id}`} type="url" className={input} value={lesson.videoUrl ?? ""} onChange={(e) => updateLesson(slug, lesson.id, { videoUrl: e.target.value.trim() })} placeholder="https://…/lesson.mp4" />
+          <div className="md:col-span-2">
+            <VideoSource
+              value={lesson.videoUrl ?? ""}
+              onChange={(url, sec) => {
+                const old = lesson.videoUrl;
+                updateLesson(slug, lesson.id, { videoUrl: url, ...(sec ? { durationSec: Math.max(60, Math.round(sec)) } : {}) });
+                if (old && old !== url) void deleteUploadedVideo(old);
+              }}
+            />
           </div>
           <div className="flex flex-col gap-1.5 md:col-span-2">
             <label htmlFor={`s-${lesson.id}`} className={label}>Summary</label>

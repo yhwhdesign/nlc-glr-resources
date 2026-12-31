@@ -1,6 +1,7 @@
 "use client";
 // LESSON PLAYER + NOTES. The heart of the app.
-// - If the admin pasted a video link (.mp4), it plays the real video.
+// - Uploaded videos, .mp4 links and Dropbox links play in our own player (progress saved).
+// - YouTube / Vimeo / Google Drive links play in that site's player; students tap Mark complete.
 //   Otherwise a stand-in player runs a clock, so progress, resume and completion still work.
 // - Saves your position every 10 seconds, on pause, after seeking, and when you leave.
 // - Notes panel: each note is stamped with the video time; tap a time to jump back.
@@ -15,6 +16,7 @@ import {
 import type { Course, Lesson } from "@/lib/data";
 import { EmptyState } from "@/components/EmptyState";
 import { PlayIcon } from "@/components/ui";
+import { resolveVideo } from "@/lib/video";
 
 const SPEEDS = [1, 2, 10];
 
@@ -55,7 +57,9 @@ function Player({ course, lesson, next }: { course: Course; lesson: Lesson; next
   const notes = allNotes.filter((n) => n.lessonId === lesson.id).sort((a, b) => a.timestampSec - b.timestampSec);
   const saved = progress[lesson.id];
   const cert = certs.find((c) => c.courseSlug === course.slug);
-  const hasVideo = !!lesson.videoUrl;
+  const video = resolveVideo(lesson.videoUrl);
+  const hasVideo = video.kind === "file";
+  const isEmbed = video.kind === "embed";
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const [duration, setDuration] = useState(lesson.durationSec);
@@ -75,7 +79,7 @@ function Player({ course, lesson, next }: { course: Course; lesson: Lesson; next
 
   // Stand-in player clock (only when there's no real video)
   useEffect(() => {
-    if (hasVideo || !playing) return;
+    if (hasVideo || isEmbed || !playing) return;
     const id = window.setInterval(() => {
       const nt = Math.min(durRef.current, timeRef.current + speed);
       timeRef.current = nt;
@@ -83,7 +87,7 @@ function Player({ course, lesson, next }: { course: Course; lesson: Lesson; next
       if (nt >= durRef.current) setPlaying(false);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [hasVideo, playing, speed]);
+  }, [hasVideo, isEmbed, playing, speed]);
 
   // Save every 10 seconds of watching, and when leaving the page
   const lastSaved = useRef(time);
@@ -134,7 +138,7 @@ function Player({ course, lesson, next }: { course: Course; lesson: Lesson; next
         {hasVideo ? (
           <video
             ref={videoRef}
-            src={lesson.videoUrl}
+            src={video.kind === "file" ? video.src : undefined}
             controls
             playsInline
             preload="metadata"
@@ -156,6 +160,18 @@ function Player({ course, lesson, next }: { course: Course; lesson: Lesson; next
             onSeeked={(e) => saveProgress(lesson, e.currentTarget.currentTime, durRef.current)}
             onEnded={(e) => saveProgress(lesson, e.currentTarget.currentTime, durRef.current)}
           />
+        ) : video.kind === "embed" ? (
+          <div className="flex flex-col gap-2">
+            <iframe
+              src={video.src}
+              title={`${lesson.title} (video)`}
+              allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              className="aspect-video w-full rounded-2xl border-0 bg-black"
+            />
+            <p className="text-xs text-mist">Playing from {video.provider}. Tap &ldquo;Mark complete&rdquo; when you finish.</p>
+          </div>
         ) : (
           <div className="relative aspect-video overflow-hidden rounded-2xl bg-navy">
             <div aria-hidden className="display absolute left-6 top-6 text-[40px] sm:left-10 sm:top-9 sm:text-[64px]">
@@ -192,7 +208,7 @@ function Player({ course, lesson, next }: { course: Course; lesson: Lesson; next
         )}
 
         {/* Timeline: progress + a white mark for every note (click to jump) */}
-        <div className="relative h-2 rounded-full bg-off/15" aria-label="Lesson timeline">
+        <div className={`relative h-2 rounded-full bg-off/15 ${isEmbed ? "hidden" : ""}`} aria-label="Lesson timeline">
           <div className="h-full rounded-full bg-teal" style={{ width: `${pct}%` }} />
           {notes.map((n) => (
             <button
@@ -241,7 +257,7 @@ function Player({ course, lesson, next }: { course: Course; lesson: Lesson; next
             <span className="text-mist"> (On the real site it&apos;s also emailed to you.)</span>
           </div>
         )}
-        {lesson.summary && <p className="max-w-[760px] text-[17px] leading-relaxed text-mist">{lesson.summary}</p>}
+        {lesson.summary && <p className="max-w-[760px] whitespace-pre-line break-words text-[17px] leading-relaxed text-mist">{lesson.summary}</p>}
       </section>
 
       {/* SIDE PANEL: notes + lessons */}

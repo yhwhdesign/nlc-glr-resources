@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import {
-  createCourse, editCourseHref, courseHref, exportContent, formatDuration, importContent, moveCourse, setDemoMode,
+  createCourse, editCourseHref, courseHref, exportContent, formatDuration, importContent, moveCourse, neonEnabled, setDemoMode,
   useAllCourses, useSettings,
 } from "@/lib/data";
 
@@ -74,7 +74,9 @@ export default function AdminCoursesPage() {
 
           <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-[#E9E7E4] bg-white px-4 py-3 text-sm">
             <span className="flex-1 text-muted">
-              Saved in this browser only until the site has a database. Download a backup now and then.
+              {neonEnabled
+                ? "Saved in the database. Export a backup now and then, or to copy courses from the dev site to the live site."
+                : "Saved in this browser only (not connected to the database). Download a backup now and then."}
             </span>
             <button type="button" onClick={download} className={small} disabled={courses.length === 0}>Export backup</button>
             <button type="button" onClick={() => fileRef.current?.click()} className={small}>Import backup</button>

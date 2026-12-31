@@ -35,12 +35,12 @@ export function CourseDetail() {
       {!course.isPublished && (
         <p className="mt-4 rounded-lg bg-[#8a5a00] px-4 py-2 text-sm">Draft: only admins can see this course until it&apos;s published.</p>
       )}
-      <div className="mt-6 grid gap-10 md:grid-cols-[1fr_1.1fr]">
-        <CourseCover course={course} className="aspect-[4/3] rounded-[18px]" />
-        <div className="flex flex-col gap-4">
+      <div className="mt-6 grid items-start gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <CourseCover course={course} className="aspect-[4/3] self-start rounded-[18px]" />
+        <div className="flex min-w-0 flex-col gap-4">
           <p className="kicker">{course.accessType === "free" ? "Free course" : "Members course"}</p>
           <h1 className="display text-[56px]">{course.title}</h1>
-          {course.summary && <p className="text-lg leading-relaxed text-mist">{course.summary}</p>}
+          {course.summary && <p className="whitespace-pre-line break-words text-lg leading-relaxed text-mist">{course.summary}</p>}
           <p className="text-sm text-mist">{course.lessons.length} lessons · {formatDuration(total)}</p>
           <div className="flex items-center gap-3">
             <ProgressBar pct={stats.pct} className="flex-1" />

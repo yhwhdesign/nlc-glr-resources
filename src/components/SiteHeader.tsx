@@ -31,7 +31,7 @@ export function SiteHeader() {
     <>
     <header className="sticky top-0 z-20 border-b border-off/10 bg-charcoal/95 backdrop-blur">
       <div className="mx-auto grid max-w-[1320px] grid-cols-[1fr_auto_1fr] items-center gap-6 px-5 py-4 md:px-8">
-        <nav aria-label="Main left" className="hidden justify-end gap-10 text-sm font-medium uppercase tracking-[2px] min-[860px]:flex">
+        <nav aria-label="Main left" className="hidden justify-end gap-6 whitespace-nowrap text-sm font-medium uppercase tracking-[2px] min-[860px]:flex xl:gap-10">
           {left.map((l) => (
             <Link key={l.href} href={l.href} className="hover:text-teal">{l.label}</Link>
           ))}
@@ -42,7 +42,7 @@ export function SiteHeader() {
           <Logo />
         </Link>
 
-        <nav aria-label="Main right" className="hidden items-center justify-start gap-10 text-sm font-medium uppercase tracking-[2px] min-[860px]:flex">
+        <nav aria-label="Main right" className="hidden items-center justify-start gap-6 whitespace-nowrap text-sm font-medium uppercase tracking-[2px] min-[860px]:flex xl:gap-10">
           {right.map((l) => (
             <Link key={l.href} href={l.href} className="hover:text-teal">{l.label}</Link>
           ))}
