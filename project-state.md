@@ -3,9 +3,9 @@
 > One living document. It holds the plan, what's done, what's next, and every decision we made.
 > **Rule:** update this file at the end of every work session and commit it with the code (it lives in the repo root once the repo exists).
 
-**Last updated:** 2026-12-30
-**Current phase:** Phase 1A (static demo on GitHub Pages) is built and tested. The repo is waiting to be pushed.
-**Next action:** Push the repo and turn on GitHub Pages (section 0). After that: Phase 1B, wiring Neon once there's a server.
+**Last updated:** 2026-12-31
+**Current phase:** Phase 1B: the Neon database and real accounts are wired in (still on GitHub Pages, still free). Waiting on Neon setup.
+**Next action:** Follow `docs/NEON-SETUP.md` (create the Neon project, run `db/schema.sql`, add 4 GitHub Variables), then test sign-up, admin and courses on the dev site.
 
 ---
 
@@ -18,10 +18,13 @@
 | Interactive demo with sample data | ✅ Done |
 | Tech stack, branch plan, data model | ✅ Done |
 | Static demo app on GitHub Pages (all 7 designed screens, sample data, browser storage) | ✅ Built and tested locally |
-| GitHub repo + Pages (main = live, dev = /dev/) | ⬜ Push from Terminal (section 0) |
+| GitHub repo + Pages (main = live, dev = /dev/) | ✅ Repo pushed; ⬜ confirm Pages is turned on |
 | Architecture doc (`docs/ARCHITECTURE.md`) | ✅ Done |
-| Accounts (Neon, Resend; hosting TBD) | ⬜ Needed for Phase 1B |
-| Real backend (Phases 1B–7) | ⬜ Waiting on a server (hosting decision) |
+| Repo pushed (`main` + `dev`) | ✅ Done 2026-12-30 |
+| Admin **Demo data** switch + course/lesson editor + export/import | ✅ Built (on `dev`) |
+| Neon database + real accounts (code) | ✅ Built 2026-12-31: Data API + Neon Auth + RLS, no server needed |
+| Neon project set up (`main` + `dev` branches) | ✅ Done 2026-12-31 (project `nlc-glr-resources`, values in `docs/NEON-SETUP.md`); ⬜ GitHub Variables + first admin |
+| Server-only features (certificate emails, video uploads, forgot-password screen) | ⬜ Later, with hosting |
 | Go-live (Phase 8) | ⬜ After build and testing |
 
 ---
@@ -107,7 +110,7 @@ A free video-course site plus an installable app (PWA) for the New Life Church G
 | `dev` | **Dev / test site** | `https://yhwhdesign.github.io/nlc-glr-resources/dev/` | Same |
 | `feature/*`, `fix/*` | One change at a time | Your Mac (`npm run dev`) | Same |
 
-One workflow (`.github/workflows/pages.yml`) builds both branches on every push and publishes them together, because Pages allows one site per repo. Neon isn't connected yet: a static site can't keep the database password secret. The data layer (`src/lib/data`) is built so Neon drops in later without changing the pages.
+One workflow (`.github/workflows/pages.yml`) builds both branches on every push and publishes them together, because Pages allows one site per repo. **Database (2026-12-31):** each site talks straight to its own Neon branch through Neon's Data API, with real sign-in (Neon Auth) and Row-Level Security rules (`db/schema.sql`). No password is in the site: the browser only knows two public addresses, set per branch in GitHub Variables (`NEON_*_PROD`, `NEON_*_DEV`). Setup: `docs/NEON-SETUP.md`.
 
 **Later (once there's a server): two live sites, two Neon databases.** The original plan, kept for when hosting arrives:
 
@@ -119,14 +122,11 @@ One workflow (`.github/workflows/pages.yml`) builds both branches on every push 
 
 **Flow:** `feature/x` → PR into `dev` → test on the dev site → PR `dev` → `main` → the live site updates automatically.
 
-**What GitHub Pages can't do (accepted for now):**
-- GitHub Pages only serves static files (HTML, CSS, JavaScript). It can't run the server code we need for sign-in, private videos, saving progress and notes, or sending certificate emails.
-- A static page can't safely hold the Neon database password: anyone could read it in their browser.
-- GitHub says Pages shouldn't be used for sending passwords.
+**What GitHub Pages can and can't do (updated 2026-12-31):**
+- It only serves files, but that's now enough for accounts and data: sign-in goes to Neon Auth and data to Neon's Data API, both protected by sign-in tokens + RLS. No database password is ever in the site.
 - It allows one site per repo, so the dev site lives in a `/dev/` folder of the same site.
 - On the free plan it requires a public repo.
-
-So Pages is for showing the design and flow. Real accounts, saved data across devices, videos and emails need a server: the church's host, or the free Cloudflare option in section 17.
+- Still needs a server later: sending emails (certificates), video uploads, and anything secret. That's the church's host, or the free Cloudflare option in section 17.
 
 **Conventions**
 - Branch names: `feature/lesson-notes`, `fix/player-resume`
@@ -144,7 +144,7 @@ So Pages is for showing the design and flow. Real accounts, saved data across de
 |---|---|---|---|---|
 | GitHub | Code, PRs, CI | Free | `yhwhdesign` (add church account as owner later) | ✅ Have |
 | Cloudflare | Hosting, previews, R2 video storage | Workers Free + R2 free tier | Church email recommended | ⬜ |
-| Neon | Postgres database | Free | Church email recommended | ⬜ |
+| Neon | Postgres database + accounts (Neon Auth) + Data API | Free | Church email recommended | ⬜ Set up per `docs/NEON-SETUP.md` |
 | Resend | Certificate and password emails | Free | Church email recommended | ⬜ |
 | Domain registrar | Domain (Phase 8 only) | ~$10–15/yr | Church | ⬜ Later |
 
@@ -198,8 +198,8 @@ ADMIN_EMAILS=
 docs/ARCHITECTURE.md  what each page does and how it talks to the others
 src/app/
   welcome/                    the gate (sign in / create account)
-  (student)/                  home, courses/[slug], learn/[slug]/[lesson], my-learning, profile
-  admin/                      learners (access locks), courses
+  (student)/                  home, course (?c=), lesson (?c=&l=), my-learning, profile
+  admin/                      learners (access locks), courses (list/add/export), course (?c= editor), Demo data switch
   layout.tsx, globals.css     fonts, design tokens, environment banner
 src/components/               Logo, SiteHeader, SiteFooter, RequireSignIn, ui (cards, progress bar…)
 src/lib/data/                 THE data layer: types, sample data, catalog, browser store, functions
@@ -238,7 +238,7 @@ project-state.md              this doc
 | Lesson player + timestamped notes (desktop) | ✅ Designed |
 | Lesson player + notes (phone) | ✅ Designed |
 | Admin: Learners (locks, progress, certificates) | ✅ Designed |
-| Admin: Courses & video upload | ⬜ Design during Phase 3 |
+| Admin: Courses list + course/lesson editor (video by link) | ✅ Built 2026-12-30 (upload to R2 comes in Phase 3) |
 | Admin: Site content editor | ⬜ Design during Phase 5 |
 | Course detail page | ⬜ Design during Phase 3 |
 | Certificate PDF layout | 🟡 Mocked; finalize in Phase 6 |
@@ -264,6 +264,13 @@ project-state.md              this doc
 - Free courses: everyone signed in has access. Members courses: need a `course_access` row.
 
 ## 10. Video plan
+
+**Right now (temporary, 2026-12-31):** each lesson's video is either a **link** or an **upload** (switch in the admin lesson form).
+- **Links:** `.mp4` and Dropbox share links play in our own player (progress and note times tracked). YouTube, Vimeo and Google Drive links play in that site's player inside the page; students tap "Mark complete" and note times aren't tracked. Drive files must be shared as "Anyone with the link".
+- **Uploads:** go to Neon storage, in the public `videos` bucket on each branch (dev and main). The `upload` Neon Function (`functions/upload/`) checks the caller is an admin and returns a one-time upload form (MP4/WebM/MOV, up to 2 GB). Replacing or deleting a lesson's video deletes the old file.
+- **Limit:** Neon free plan = 5 GB storage and **5 GB of data out per month for the whole project (shared with the database)**. Heavy watching can use it up and pause the site until next month. The owner agreed this is temporary and will tell the client. **Before launch:** move videos to real hosting (R2/Bunny/Mux, see below) and drop or repoint the upload helper.
+
+Original plan (for launch):
 
 - **Format:** MP4, H.264, AAC audio, 1080p (or 720p for talking-head videos), "fast start" so playback begins before the whole file loads.
 - Compress before uploading:
@@ -295,21 +302,32 @@ Estimates are in evening work sessions. **Total: about 8–12 sessions.**
 - [x] Welcome gate (demo sign-in), home, course detail, lesson player with timestamped notes, My Learning, profile, admin learners (working locks), admin courses
 - [x] Data layer with sample data + browser storage, made to swap for Neon later
 - [x] Pages workflow (main + dev), CI workflow, README, `docs/ARCHITECTURE.md`
-- [ ] Pushed to GitHub, Pages turned on, both sites checked on a phone and a desktop
+- [x] Pushed to GitHub (`main` + `dev`)
+- [ ] Pages turned on, both sites checked on a phone and a desktop
+- [x] Admin **Demo data** switch: ON = sample content, OFF = empty site filled only from admin (each mode keeps its own saved data)
+- [x] Admin course editor: add/edit/reorder/publish courses; add/edit/reorder/delete lessons; lessons can play a pasted .mp4 link
+- [x] Export / Import backup of entered courses (the bridge into Neon later)
+- [x] Course and lesson pages moved to `/course/?c=` and `/lesson/?c=&l=` so admin-added courses work on Pages
 
-### Phase 1B — Server foundation (when hosting is decided; 1 session)
-- [ ] Pick the host (church's Node host, or free Cloudflare Workers, section 17); connect the repo: `main` → live, `dev` → dev
-- [ ] Remove the static-export settings from `next.config.ts`
-- [ ] Neon (`main` + `dev` branches) + Drizzle + first migration
-- [ ] Swap the inside of `src/lib/data/index.ts` from browser storage to API calls (map in `docs/ARCHITECTURE.md` §7)
-- [ ] Move the GitHub Pages workflow out (keep CI)
-- **Done when:** the dev and live sites each read from their own Neon branch
+### Phase 1B — Neon database + real accounts, no server (built 2026-12-31)
+- [x] `db/schema.sql`: 8 tables, Row-Level Security rules, `is_admin()`; `db/make-admin.sql`
+- [x] Neon Auth: create account, sign in, sign out; profile row created on first sign-in (always as student)
+- [x] Data layer saves to Neon in live mode (courses, lessons, progress, notes, certificates, access, Demo switch); instant screen updates; red message + reload if a save fails
+- [x] Admin Learners shows everyone with an account and their progress
+- [x] Pages workflow reads per-branch Neon addresses from GitHub Variables; `.env.local` for the Mac; browser-only fallback when unset
+- [x] `docs/NEON-SETUP.md` step-by-step
+- [x] Neon project `nlc-glr-resources` created; Data API + Neon Auth on `main`; schema + RLS run; `dev` branched (own auth + Data API); trusted domain added; `.env.local` written on the Mac
+- [ ] Owner: add the 4 GitHub Variables, push, make the first admin (`db/make-admin.sql`)
+- [ ] Test on the dev site: sign up, make admin, demo off, add a course, student account watches + notes; **sign-in survives a reload on iPhone Safari**
+- **Done when:** the dev and live sites each read and write their own Neon branch with real accounts
 
-### Phase 2 — Accounts and the gate (1–2 sessions)
-- [ ] Better Auth: sign up, sign in, sign out, forgot password (Resend)
-- [ ] Welcome page built from the design; every other route requires sign-in
-- [ ] Roles; seed script makes `ADMIN_EMAILS` admins; admin routes blocked for students
-- [ ] Profile page (name, email, password)
+### Phase 2 — Accounts and the gate (mostly done in 1B)
+- [x] Sign up, sign in, sign out (Neon Auth)
+- [x] Welcome page built from the design; every other route requires sign-in
+- [x] Roles (student/admin) enforced by the database; admins set with `db/make-admin.sql`
+- [ ] Forgot password screen (Neon Auth reset codes)
+- [ ] Turn on email verification before a public launch
+- [ ] Profile page: change name / password
 - **Done when:** a new person can sign up on a phone, sign out, reset their password; students can't open `/admin`
 
 ### Phase 3 — Courses and video (2 sessions)
@@ -352,6 +370,9 @@ See the launch checklist in section 15.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | Cover pictures come from the repo's `assets/` folder (picked in admin); upload-to-Neon kept as a backup | Owner wants covers kept in the repo; the browser can't commit to GitHub safely |
+| 2026-12-31 | Course cover pictures uploadable (replace the color tile; color stays as fallback) | Owner has cover art for some courses |
+| 2026-12-31 | Lesson video = link **or** upload. Uploads go to Neon storage (public bucket) via a small Neon Function that checks for an admin | Owner wants uploads now; Neon needs no new account. Temporary: 5 GB/month data-out limit, move before launch |
 | 2026-12-12 | Theme from newlifechurch.tv; layout ideas from mynuvie.com | Matches the church's brand |
 | 2026-12-12 | Centered logo, menu split left/right; hamburger on small screens; no search box; no ticker for now | Owner's direction |
 | 2026-12-12 | Sign-in gate in front of everything; campus photo heavily faded behind it | Owner's direction |
@@ -370,14 +391,24 @@ See the launch checklist in section 15.
 | 2026-12-30 | Demo sign-in + browser storage on Pages; every page goes through `src/lib/data` | Keeps the backend swap to one folder |
 | 2026-12-30 | Fonts self-hosted from npm (@fontsource) instead of Google | No outside requests; works on any host |
 | 2026-12-30 | Next.js 16, Tailwind 4, Node 24 in CI | Current versions at build time |
+| 2026-12-30 | Admin "Demo data" switch; demo and live data kept separately | Owner wants the same site with no demo content, filled in from admin |
+| 2026-12-30 | Content entered in admin is saved in the browser until a database exists; Export/Import backup added | No server on Pages; backups protect the work and feed the Neon import |
+| 2026-12-30 | Query-string URLs (`/course/?c=`, `/lesson/?c=&l=`) | Pages can't serve pages created after the build; tidy URLs can return on real hosting |
+| 2026-12-30 | Lessons accept a direct .mp4 link for now | Real videos without uploads; R2 uploads come with the backend |
+| 2026-12-31 | **Neon connected from the browser** (Data API + Managed Better Auth + Row-Level Security), staying on GitHub Pages | Owner wants a working app for the client now, free; no server needed for accounts and data |
+| 2026-12-31 | Two Neon branches (`main` → live, `dev` → dev + local), each with its own accounts; addresses in GitHub Variables | Test without touching live data |
+| 2026-12-31 | New accounts are always students; admins promoted with SQL (`db/make-admin.sql`) | Nobody can make themselves an admin |
+| 2026-12-31 | Notes are private even from admins | Personal reflections stay personal |
+| 2026-12-31 | Browser-only mode kept as a fallback when Neon addresses aren't set | Local work without setup; nothing breaks if Variables are missing |
 
 ## 14. Open questions
 
 **Settled 2026-12-30**
 - Repo: `yhwhdesign/nlc-glr-resources`, public (GitHub Pages on a free account requires it)
 
-**Needed for Phase 1B**
-- Which email owns the Neon / Resend (and possibly Cloudflare) accounts (church-controlled recommended)
+**Needed now (Neon setup)**
+- Which email owns the Neon account (church-controlled recommended; you can be added as a member)
+- Where the real lesson videos will live for now (lessons need a direct .mp4 link until uploads exist)
 
 **Needed by Phase 2–3**
 - Who are the admins besides you?
@@ -421,6 +452,7 @@ See the launch checklist in section 15.
 
 ## 16. Free-tier watch-outs
 
+- **Neon video uploads (temporary):** 5 GB storage and 5 GB data out per month per project, shared with the database. If video watching uses it up, the whole site (database too) pauses until the next month. Check usage on the Neon project page. Move videos off Neon before launch.
 - **Workers 10 ms CPU per request (free):** page rendering and PDF generation could hit it. Options: cache more pages, generate PDFs in a background step, or move to Workers Paid ($5/month).
 - **R2 holds 10 GB free:** compress videos (section 10); the admin page shows usage.
 - **Resend sends 100 emails a day free:** fine for certificates; queue them if a big group finishes at once.
@@ -429,27 +461,38 @@ See the launch checklist in section 15.
 
 ## 17. Moving to permanent hosting ("point the repo at the host")
 
-The database (Neon) and videos (R2) live on their own services, so only the app itself moves. Neon and R2 keep working wherever the app runs.
+**Updated 2026-12-31 for how the site is actually built now.** The site is a **static export**: `npm run build` makes plain HTML/CSS/JS files in `out/`. Accounts, data, videos and pictures live on Neon, which the browser talks to directly. So **any host that serves files works**: Netlify, Cloudflare Pages, Vercel, Render static sites, GitHub Pages with a custom domain, or even basic shared hosting (upload `out/`). No Node server is needed.
 
-**Option A: stay on Cloudflare and add the domain (simplest, likely $0 hosting)**
-- Add the domain to Cloudflare and attach it to the prod Worker.
-- Optionally give the dev site a subdomain like `dev.<domain>`.
-- Nothing else changes. Only the domain costs money (~$10–15/yr); Workers Paid ($5/mo) only if traffic outgrows the free plan.
+**What to give the host** (production = branch `main`):
 
-**Option B: the church provides a host**
-- It must run Node.js or support Next.js. Examples: Vercel, Netlify, Render, a VPS, or a managed Node host. Basic PHP shared hosting won't work.
-- Steps:
-  1. Connect the same GitHub repo to the new host.
-  2. Production branch `main` → the domain; `dev` → a dev/staging address.
-  3. Copy the environment variables (section 6) into the host's settings: Neon `main` for prod, Neon `dev` for dev.
-  4. Swap the Cloudflare build adapter for the host's (a config change, not a rewrite). Videos stay on R2 through its S3-compatible API.
-  5. Point the domain's DNS at the new host; update `BETTER_AUTH_URL` and `EMAIL_FROM`.
-  6. Run the smoke test (section 15), then turn off the old Workers.
+| Setting | Value |
+|---|---|
+| Build command | `npm ci && npm run build` |
+| Output folder | `out` |
+| Node version | 24 |
+| `NEXT_PUBLIC_NEON_AUTH_URL` | `https://ep-lively-sea-boa78rms.neonauth.c-11.us-east-2.aws.neon.tech/neondb/auth` |
+| `NEXT_PUBLIC_NEON_DATA_API_URL` | `https://ep-lively-sea-boa78rms.apirest.c-11.us-east-2.aws.neon.tech/neondb/rest/v1` |
+| `NEXT_PUBLIC_UPLOAD_URL` | `https://br-cold-lab-bolgok8p-upload.compute.c-11.us-east-2.aws.neon.tech/` |
+| `SITE_ENV` | `prod` |
+| `BASE_PATH` | leave **empty** (site at the domain root; only GitHub Pages needs `/nlc-glr-resources`) |
 
-**What keeps the move easy (built in from Session 1)**
-- No Cloudflare-only features in the pages themselves; storage and email go through `lib/r2` and `lib/email`.
-- All settings come from environment variables; nothing is hard-coded.
-- Database changes always go through Drizzle migrations in the repo.
+None of these are secrets (they end up in the browser anyway). For a staging copy, build `dev` with the dev values from section 6 and `SITE_ENV=dev`.
+
+**Steps:**
+1. Connect the GitHub repo to the host (or, for plain shared hosting, run the build on the Mac with the values above and upload `out/`).
+2. Point the domain's DNS at the host and turn on HTTPS.
+3. **Tell Neon about the domain** (Claude can do 3a and 3b through the Neon connection):
+   - a. Neon Auth trusted domain on branch `main`: add `https://<domain>` (sign-in is refused from unknown sites).
+   - b. Upload helper on `main`: add `https://<domain>` to `ALLOWED_ORIGINS` (a settings-only redeploy).
+4. Smoke test: create an account, make it admin (`db/make-admin.sql`), add a course with a cover and a lesson video, watch as a student, check progress saves after reload.
+5. Optional: keep GitHub Pages as the staging site, or turn it off (repo Settings → Pages).
+
+**Before real launch (not needed to move hosts):**
+- **Video storage:** Neon's free plan allows 5 GB of data out per month for the whole project, shared with the database. Real use will need either Neon's paid plan or videos moved to a video/file host (Cloudflare R2, Bunny, Mux). Only `src/lib/upload.ts` and `functions/upload/` change.
+- **Certificate emails** and **forgot password** need a small server function (can also be a Neon Function).
+- Tidy URLs (`/courses/foundations/` instead of `?c=`) are possible on hosts that support rewrites; optional.
+
+**Content:** the live database starts empty. Courses typed on the dev site can be copied with Admin → Courses → **Export backup** (dev site) → **Import backup** (live site). Videos/covers uploaded on dev keep working (they live in the dev branch's storage) but should be re-uploaded on the live site before launch so the live site doesn't depend on dev.
 
 ## 18. Session log
 
@@ -473,3 +516,42 @@ The database (Neon) and videos (R2) live on their own services, so only the app 
 - Added the Pages workflow (`main` at the root, `dev` at `/dev/`), the CI workflow, README, `.env.example`, and `docs/ARCHITECTURE.md` (page-by-page map).
 - Delivered as `nlc-glr-resources.zip` (for `~/Dev/NLC/`); owner pushes it from Terminal (section 0).
 - **Next:** push, turn on Pages, check both sites. Then decide on hosting so Phase 1B (Neon + real sign-in) can start.
+
+### 2026-12-30 — Session 2: Demo data switch + course editor
+- Repo pushed by owner (`main` + `dev`).
+- Added a **Demo data** switch to the admin sidebar. Off = the same site with no sample content; courses come only from admin.
+- Built **Admin → Courses & videos** (add, reorder, publish badge, export/import backup) and **Edit course** (details, cover color, publish, lessons with optional .mp4 link).
+- Lesson player plays real video when a link is set; stand-in player otherwise. Note marks moved to a timeline under the video (click to jump).
+- Course/lesson URLs changed to `?c=` / `?c=&l=` so admin-added courses work on GitHub Pages.
+- Empty states for home, course, lesson and admin learners. "Reset demo data" is now "Clear all saved data" (two clicks, warns about entered courses).
+- Tested in a browser: switch on/off, create course + lessons, publish, student view, real video playback with notes and saved progress, export, switching back to demo.
+- `docs/ARCHITECTURE.md` updated for all of the above.
+- **Reminder:** with demo off, entered courses live only in the browser they were typed in until Neon is connected. Export a backup regularly.
+
+### 2026-12-31 — Session 3: Neon database + real accounts
+- Owner wants the client to use a real, working site, free, and later just point hosting at the repo.
+- Found that Neon now supports browser-only apps (Data API + Managed Better Auth + RLS), so the site **stays on GitHub Pages** and gets a real database and accounts with no server.
+- Added `db/schema.sql` (tables + security rules), `db/make-admin.sql`, `src/lib/neon.ts`, `src/lib/data/live.ts`, `AuthGate`, the real sign-in form, a database-backed Demo switch, and admin learners from the database.
+- Pages workflow passes per-branch Neon addresses from GitHub Variables; `.env.example` updated; `docs/NEON-SETUP.md` written; `docs/ARCHITECTURE.md` updated.
+- Tested: lint, types, build; browser-only mode unchanged; with Neon addresses set, the real sign-in form appears and errors are handled. Not yet tested against a real Neon project (owner creates it).
+- **Next:** owner follows `docs/NEON-SETUP.md`; then test together on the dev site (including iPhone Safari sign-in after reload).
+- Later the same day: owner connected the Neon connector. Created project `nlc-glr-resources` (AWS US East 2, Postgres 18) with branch `main`; turned on Neon Auth (Better Auth) and the Data API; ran `db/schema.sql` (verified: 8 tables, RLS on all, 17 policies, no anonymous access); added trusted domain `https://yhwhdesign.github.io`; created branch `dev` (it got its own Auth + Data API URLs and the same tables). Wrote `.env.local` (dev URLs) on the Mac. Couldn't test sign-in from the cloud workspace (its network blocks Neon), so testing happens in the browser.
+
+### 2026-12-31 — Session 4: course page fix + video uploads
+- Fixed: on the student course page a long summary made the cover stretch and overlap the Lessons list (columns now stay at their own height; summary wraps, keeps line breaks). The header menu also stays on one line at mid widths.
+- Admin courses page now says "Saved in the database" when connected.
+- Checked course/lesson/publish saving against the dev database: works (test course "DB Test Course" is on dev; delete it when done).
+- **Video link or upload:** new switch in the admin lesson form (add and edit). Links handle .mp4, Dropbox, YouTube, Vimeo, Google Drive. Uploads go to Neon storage through the `upload` Neon Function (deployed on **dev**; deploy to **main** before merging). Minutes fill in from the uploaded file. Deleting a lesson/course or replacing a video deletes the uploaded file.
+- New: `src/lib/upload.ts`, `src/lib/video.ts`, `src/app/admin/course/VideoSource.tsx`, `functions/upload/`. Workflow passes `NEXT_PUBLIC_UPLOAD_URL` per branch (not a secret, so it's written in the workflow).
+- **Next:** owner pushes to `dev`, tests an upload on the dev site; then deploy the function to main and merge.
+- **Cover pictures (same session):** admins can upload a course cover picture (JPG/PNG/WebP, up to 10 MB, best 1600 × 1200) under Cover on the course editor; Remove goes back to the color tile. Stored in Neon storage (`videos/covers/…`) through the same `upload` function (redeployed on dev with image support). New `courses.cover_image` column added on **both** Neon branches (and in `db/schema.sql`). The picture shows on course cards, the course page, Continue watching, My Learning, and the admin list.
+- **`assets/` folder (owner added):** pictures for the site live in the repo's `assets/` folder (first one: `foundations-cover.png`). `scripts/sync-assets.mjs` runs before every `npm run dev` / `npm run build`, copies `assets/` to `public/assets/` (git-ignored) and writes `manifest.json`. The course editor's Cover section shows these as thumbnails to pick from; the course saves the path (`/assets/…`) and `assetUrl()` adds the site's base path, so it works on dev, live, and future hosting. Uploading from the computer still works (Neon storage) for when a push isn't handy. A browser can't write files into the GitHub repo, so **new assets arrive by committing them and pushing**.
+- **Fix (13:45):** first real upload (152 MB MP4) failed with "refused". Neon storage logs showed the browser form upload (POST) arrived but was rejected without being read. Switched uploads to a **presigned PUT** (signature checked against AWS's own signer), and errors now show storage's real message. `upload` function redeployed on dev (v3).
+- **Polish (15:00):**
+  - **Cover pictures never crop.** Any shape works. Course page and editor preview show the picture at its own shape; fixed-shape holders (cards, featured box) show the whole picture centered with a soft blurred copy filling the leftover space; small thumbnails use `contain` on the course color. (`CourseCover` `natural` prop, `coverStyle` in `ui.tsx`.)
+  - **Notes:** typing a note still pauses the video; **Save note** now plays it again (only if typing was what paused it). Ctrl/⌘+Enter also saves.
+  - **Logo:** equal spacing NLC → GLR → bar → RESOURCES (each line trimmed to its capitals with `text-box: trim-both cap alphabetic`, one `gap` per size), and every line truly centered (letter-spacing balanced with matching left padding). Measured: gaps within ~1 px, centers within ~1 px at all three sizes.
+
+- **Confirmed (15:15):** owner uploaded the 152 MB MP4 on the dev site after the PUT fix: works. Next for uploads: deploy the `upload` function to the **main** branch before merging dev → main.
+- **Release to main (16:05):** `upload` function deployed on Neon **main** (same version as dev, URL matches the workflow). Live database checked: tables + `cover_image` column present, empty, demo on. §17 rewritten for the static-export setup (any static host; env values; Neon trusted domain + upload ALLOWED_ORIGINS per new domain). Owner merges `dev` → `main`; after deploy: owner signs up on the live site, Claude makes that account admin on the main database.
+

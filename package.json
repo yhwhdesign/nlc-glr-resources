@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/sync-assets.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/sync-assets.mjs",
     "build": "next build",
     "start": "npx serve out",
     "lint": "eslint",
@@ -13,6 +15,7 @@
     "@fontsource/antonio": "^6.0.0",
     "@fontsource/crimson-text": "^6.0.1",
     "@fontsource/outfit": "^6.0.0",
+    "@neon/neon-js": "^0.10.5",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"

@@ -42,3 +42,12 @@ next-env.d.ts
 
 # keep the template
 !.env.example
+
+# Neon Function build output
+functions/*/node_modules/
+functions/*/dist/
+functions/*/function.zip
+functions/*/function.b64
+
+# copied from assets/ by scripts/sync-assets.mjs (edit assets/ instead)
+/public/assets/

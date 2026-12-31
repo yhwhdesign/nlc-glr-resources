@@ -7,13 +7,14 @@ Free video courses from New Life Church (GLR campus): website + installable app,
 - **Plan, progress and decisions:** [`project-state.md`](project-state.md)
 - **How the pages fit together:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 
-> **Right now this is a static demo on GitHub Pages:** sample courses, demo sign-in, and progress/notes saved in each visitor's browser. Real accounts, the Neon database, video uploads and certificate emails arrive once the site has a server (see `project-state.md`).
+> **How it runs:** plain files on GitHub Pages, talking straight to a free **Neon** database (real accounts, shared data) through Neon's Data API and Row-Level Security. No server. Setup: [`docs/NEON-SETUP.md`](docs/NEON-SETUP.md). Without the Neon addresses, it falls back to browser-only demo mode.
 
 ## Run it on your computer
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+cp .env.example .env.local   # then paste the Neon DEV addresses (optional)
+npm run dev                  # http://localhost:3000
 ```
 
 Other commands:
@@ -40,6 +41,7 @@ src/app/            pages (see docs/ARCHITECTURE.md for each one)
 src/components/     shared pieces: header, footer, logo, cards…
 src/lib/data/       the data layer: every page gets/saves data through here
 public/             images and icons (add campus.jpg here for the welcome page)
-docs/               architecture doc
+db/                 database schema + security rules (run in Neon SQL Editor)
+docs/               ARCHITECTURE.md, NEON-SETUP.md
 project-state.md    the living plan
 ```

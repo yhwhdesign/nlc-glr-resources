@@ -1,6 +1,7 @@
 // Small shared pieces: progress bar, course cover tile, play icon, demo/environment banner.
 import Link from "next/link";
 import type { Course } from "@/lib/data/types";
+import { assetUrl } from "@/lib/data/catalog";
 
 export function ProgressBar({ pct, className = "" }: { pct: number; className?: string }) {
   return (
@@ -18,7 +19,41 @@ export function PlayIcon({ size = 22 }: { size?: number }) {
   );
 }
 
-export function CourseCover({ course, className = "" }: { course: Course; className?: string }) {
+/** Background for small cover tiles: the uploaded picture if there is one, else the color. */
+/** Background for small cover tiles: the whole uploaded picture (never trimmed) on the
+ *  course color, or just the color. */
+export function coverStyle(c: Course): React.CSSProperties {
+  return {
+    background: c.coverImage ? `url("${assetUrl(c.coverImage)}") center / contain no-repeat, ${c.coverBg}` : c.coverBg,
+    color: c.coverFg,
+  };
+}
+
+/**
+ * A course's cover. Pictures are never cropped, whatever their shape:
+ * - in a fixed-shape holder (cards: `aspect-*` in className) the whole picture sits centered,
+ *   with a soft blurred copy of itself filling any leftover space;
+ * - with `natural`, the holder takes the picture's own shape (course page, editor preview).
+ */
+export function CourseCover({ course, className = "", natural = false }: { course: Course; className?: string; natural?: boolean }) {
+  if (course.coverImage) {
+    const src = assetUrl(course.coverImage);
+    const alt = `${course.coverTitle || course.title} cover`;
+    if (natural) {
+      return (
+        // eslint-disable-next-line @next/next/no-img-element -- static export: plain <img>
+        <img src={src} alt={alt} className={`block h-auto w-full ${className.replace(/(^|\s)aspect-\S+/g, " ")}`} style={{ background: course.coverBg }} />
+      );
+    }
+    return (
+      <div className={`relative overflow-hidden ${className}`} style={{ background: course.coverBg }}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- decorative fill behind the real picture */}
+        <img src={src} alt="" aria-hidden loading="lazy" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl" />
+        {/* eslint-disable-next-line @next/next/no-img-element -- static export: plain <img> */}
+        <img src={src} alt={alt} loading="lazy" className="absolute inset-0 h-full w-full object-contain" />
+      </div>
+    );
+  }
   return (
     <div
       className={`relative flex flex-col justify-end p-5 ${className}`}
@@ -46,16 +81,5 @@ export function CourseCard({ course, href }: { course: Course; href: string }) {
         <span className="text-sm text-mist">{course.lessons.length} lessons</span>
       </div>
     </Link>
-  );
-}
-
-/** Thin strip at the top of every page: says which site you're on and that data is sample-only. */
-export function EnvBanner() {
-  const env = process.env.NEXT_PUBLIC_SITE_ENV;
-  const label = env === "prod" ? "Preview site" : env === "dev" ? "DEV site" : "Local";
-  return (
-    <div className={`px-4 py-1.5 text-center text-xs font-medium tracking-wide ${env === "dev" ? "bg-[#8a5a00] text-off" : "bg-navy text-mist"}`}>
-      {label} · sample data only · progress and notes are saved in this browser
-    </div>
   );
 }

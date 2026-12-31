@@ -1,19 +1,34 @@
 "use client";
 // ADMIN · LEARNERS. One row per learner: a lock per members course (click to give/remove
 // access), their progress, and certificate send/resend.
-import { getCourses, getLearnerProgress, getLearners, sendCertificate, toggleAccess, useAccess, useCertificateSends } from "@/lib/data";
+import Link from "next/link";
+import { sendCertificate, toggleAccess, useAccess, useAllCourses, useCertificateSends, useLearnerProgress, useLearners } from "@/lib/data";
 
 export default function AdminLearnersPage() {
-  const learners = getLearners();
-  const courses = getCourses();
+  const { learners, isSample, onlyMe } = useLearners();
+  const learnerProgress = useLearnerProgress();
+  const courses = useAllCourses();
   const lockable = courses.filter((c) => c.accessType === "members");
   const access = useAccess();
   const sends = useCertificateSends();
   const featured = courses[0];
 
-  const completed = learners.filter((u) => getLearnerProgress(u.id, featured.slug) === 100).length;
+  if (!featured) {
+    return (
+      <main className="flex flex-col gap-6">
+        <h1 className="display text-[46px]">Learners</h1>
+        <div className="rounded-[14px] border border-dashed border-[#B9B4B1] bg-white p-10 text-center">
+          <p className="text-lg font-medium">No courses yet</p>
+          <p className="mt-1 text-muted">Add a course first; learner progress shows up here once people start watching.</p>
+          <Link href="/admin/courses/" className="btn mt-5 bg-teal text-charcoal">Add a course</Link>
+        </div>
+      </main>
+    );
+  }
+
+  const completed = learners.filter((u) => learnerProgress(u.id, featured) === 100).length;
   const watching = learners.filter((u) => {
-    const p = getLearnerProgress(u.id, featured.slug);
+    const p = learnerProgress(u.id, featured);
     return p > 0 && p < 100;
   }).length;
 
@@ -26,7 +41,7 @@ export default function AdminLearnersPage() {
             Free courses are open to everyone. Click a lock to give or remove access to a members course.
           </p>
         </div>
-        <span className="rounded-full border border-dashed border-[#B9B4B1] px-2.5 py-1.5 text-xs uppercase tracking-[1px] text-muted">Sample data</span>
+        <span className="rounded-full border border-dashed border-[#B9B4B1] px-2.5 py-1.5 text-xs uppercase tracking-[1px] text-muted">{isSample ? "Sample data" : "Live data"}</span>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -43,6 +58,17 @@ export default function AdminLearnersPage() {
         ))}
       </div>
 
+      {onlyMe && (
+        <p className="rounded-lg bg-[#EAF4F7] px-4 py-3 text-sm text-teal-dark">
+          This build isn&apos;t connected to the database, so it shows only you. Connect Neon to see everyone who signs up.
+        </p>
+      )}
+      {!isSample && !onlyMe && (
+        <p className="rounded-lg bg-[#EAF4F7] px-4 py-3 text-sm text-teal-dark">
+          Everyone who has created an account. &quot;Resend&quot; logs the request; certificate emails start once the site has a server.
+        </p>
+      )}
+
       <div className="overflow-x-auto">
         <table className="w-full min-w-[900px] border-separate border-spacing-0 overflow-hidden rounded-[14px] border border-[#E9E7E4] bg-white text-[15px]">
           <thead>
@@ -57,7 +83,7 @@ export default function AdminLearnersPage() {
           </thead>
           <tbody>
             {learners.map((u) => {
-              const pct = getLearnerProgress(u.id, featured.slug);
+              const pct = learnerProgress(u.id, featured);
               const sent = sends[`${u.id}:${featured.slug}`] ?? 0;
               return (
                 <tr key={u.id}>
