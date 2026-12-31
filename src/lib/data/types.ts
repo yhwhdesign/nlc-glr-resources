@@ -29,6 +29,8 @@ export interface Course {
   /** Tile colors until real cover images exist */
   coverBg: string;
   coverFg: string;
+  /** Uploaded cover picture (4:3). When set it replaces the color tile. */
+  coverImage?: string;
   lessons: Lesson[];
 }
 

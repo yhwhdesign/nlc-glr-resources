@@ -40,3 +40,10 @@ export function formatDuration(totalSec: number): string {
   const m = Math.round(totalSec / 60);
   return m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m} min`;
 }
+
+/** Picture/file address for the page: site paths ("/assets/x.png") get the site's base path
+ *  (e.g. /nlc-glr-resources/dev on GitHub Pages); full web addresses are used as-is. */
+export function assetUrl(url?: string) {
+  if (!url) return "";
+  return url.startsWith("/") ? `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${url}` : url;
+}

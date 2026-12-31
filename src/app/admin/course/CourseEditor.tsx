@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import {
-  addLesson, courseHref, coverPalette, deleteCourse, deleteLesson, findCourse, moveLesson, updateCourse, updateLesson,
+  addLesson, assetUrl, courseHref, coverPalette, deleteCourse, deleteLesson, findCourse, moveLesson, updateCourse, updateLesson,
   useAllCourses, useSettings,
 } from "@/lib/data";
 import type { Lesson } from "@/lib/data";
 import { deleteUploadedVideo } from "@/lib/upload";
+import { CoverImage } from "./CoverImage";
 import { videoLabel } from "@/lib/video";
 import { VideoSource } from "./VideoSource";
 
@@ -96,9 +97,14 @@ export function CourseEditor() {
         </div>
         <div className="flex flex-col gap-3">
           <span className={label}>Cover</span>
-          <div className="display flex aspect-[4/3] items-end rounded-[12px] p-4 text-[30px]" style={{ background: course.coverBg, color: course.coverFg }}>
-            {course.coverTitle || "Title"}
-          </div>
+          {course.coverImage ? (
+            // eslint-disable-next-line @next/next/no-img-element -- static export: plain <img>
+            <img src={assetUrl(course.coverImage)} alt="Cover preview" className="block aspect-[4/3] w-full rounded-[12px] object-cover" />
+          ) : (
+            <div className="display flex aspect-[4/3] items-end rounded-[12px] p-4 text-[30px]" style={{ background: course.coverBg, color: course.coverFg }}>
+              {course.coverTitle || "Title"}
+            </div>
+          )}
           <div className="flex gap-2">
             {coverPalette.map(([bg, fg]) => (
               <button
@@ -112,6 +118,14 @@ export function CourseEditor() {
               />
             ))}
           </div>
+          <CoverImage
+            value={course.coverImage ?? ""}
+            onChange={(url) => {
+              const old = course.coverImage;
+              updateCourse(course.slug, { coverImage: url });
+              if (old && old !== url) void deleteUploadedVideo(old);
+            }}
+          />
         </div>
       </section>
 
@@ -158,6 +172,7 @@ export function CourseEditor() {
           onClick={() => {
             if (!confirmDelete) return setConfirmDelete(true);
             course.lessons.forEach((l) => void deleteUploadedVideo(l.videoUrl));
+            void deleteUploadedVideo(course.coverImage);
             deleteCourse(course.slug);
             router.push("/admin/courses/");
           }}

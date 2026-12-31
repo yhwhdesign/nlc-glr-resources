@@ -1,7 +1,7 @@
 "use client";
 // HOME. Hero, "continue watching" (from saved progress), the course grid, and how it works.
 import Link from "next/link";
-import { CourseCard, CourseCover, PlayIcon, ProgressBar } from "@/components/ui";
+import { CourseCard, CourseCover, PlayIcon, ProgressBar, coverStyle } from "@/components/ui";
 import { EmptyState } from "@/components/EmptyState";
 import { courseHref, courseStats, lessonHref, useCourses, useProgress } from "@/lib/data";
 
@@ -70,7 +70,7 @@ export default function HomePage() {
           <div className="grid gap-6 md:grid-cols-3">
             {inProgress.map(({ c, s }) => (
               <Link key={c.slug} href={s.resume ? lessonHref(c.slug, s.resume.id) : courseHref(c.slug)} className="flex items-center gap-4 rounded-[14px] bg-card p-3.5">
-                <span className="flex h-[72px] w-[120px] flex-none items-center justify-center rounded-[10px]" style={{ background: c.coverBg, color: c.coverFg }}>
+                <span className="flex h-[72px] w-[120px] flex-none items-center justify-center rounded-[10px]" style={coverStyle(c)}>
                   <PlayIcon />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">

@@ -1,6 +1,7 @@
 // Small shared pieces: progress bar, course cover tile, play icon, demo/environment banner.
 import Link from "next/link";
 import type { Course } from "@/lib/data/types";
+import { assetUrl } from "@/lib/data/catalog";
 
 export function ProgressBar({ pct, className = "" }: { pct: number; className?: string }) {
   return (
@@ -18,7 +19,27 @@ export function PlayIcon({ size = 22 }: { size?: number }) {
   );
 }
 
+/** Background for small cover tiles: the uploaded picture if there is one, else the color. */
+export function coverStyle(c: Course): React.CSSProperties {
+  return {
+    background: c.coverImage ? `${c.coverBg} url("${assetUrl(c.coverImage)}") center / cover no-repeat` : c.coverBg,
+    color: c.coverFg,
+  };
+}
+
 export function CourseCover({ course, className = "" }: { course: Course; className?: string }) {
+  if (course.coverImage) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- static export: plain <img>
+      <img
+        src={assetUrl(course.coverImage)}
+        alt={`${course.coverTitle || course.title} cover`}
+        loading="lazy"
+        className={`block w-full object-cover ${className}`}
+        style={{ background: course.coverBg }}
+      />
+    );
+  }
   return (
     <div
       className={`relative flex flex-col justify-end p-5 ${className}`}

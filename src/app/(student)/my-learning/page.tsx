@@ -2,7 +2,7 @@
 // MY LEARNING (student dashboard). Stats, "pick up where you left off", your courses,
 // recent notes and certificates — all built from your saved progress and notes.
 import Link from "next/link";
-import { ProgressBar, PlayIcon } from "@/components/ui";
+import { ProgressBar, PlayIcon, coverStyle } from "@/components/ui";
 import {
   courseHref, courseStats, findCourse, findLesson, formatTime, lessonHref, useAllCourses, useCertificates, useNotes, useProgress, useSession,
 } from "@/lib/data";
@@ -50,8 +50,8 @@ export default function MyLearningPage() {
         <div className="flex min-w-0 flex-col gap-7">
           {resume && resume.s.resume ? (
             <Link href={lessonHref(resume.c.slug, resume.s.resume.id)} className="grid overflow-hidden rounded-[18px] bg-card sm:grid-cols-[1.2fr_1fr]">
-              <div className="relative min-h-[200px]" style={{ background: resume.c.coverBg, color: resume.c.coverFg }}>
-                <span className="display absolute bottom-5 left-6 text-[44px]">{resume.c.coverTitle}</span>
+              <div className="relative min-h-[200px]" style={coverStyle(resume.c)}>
+                {!resume.c.coverImage && <span className="display absolute bottom-5 left-6 text-[44px]">{resume.c.coverTitle}</span>}
                 <span className="absolute right-5 top-5 flex h-14 w-14 items-center justify-center rounded-full bg-off text-charcoal"><PlayIcon /></span>
               </div>
               <div className="flex flex-col justify-center gap-3 p-7">
@@ -76,7 +76,7 @@ export default function MyLearningPage() {
             <div className="flex flex-col gap-3">
               {mine.map(({ c, s }) => (
                 <Link key={c.slug} href={courseHref(c.slug)} className="flex items-center gap-4 rounded-[14px] bg-card p-3.5 pr-5">
-                  <span className="display flex h-16 w-24 flex-none items-end rounded-[10px] p-2 text-[15px]" style={{ background: c.coverBg, color: c.coverFg }}>{c.coverTitle}</span>
+                  <span className="display flex h-16 w-24 flex-none items-end rounded-[10px] p-2 text-[15px]" style={coverStyle(c)}>{c.coverImage ? "" : c.coverTitle}</span>
                   <span className="flex min-w-0 flex-1 flex-col gap-2">
                     <span className="flex justify-between gap-3">
                       <span className="text-[17px] font-medium">{c.title}</span>

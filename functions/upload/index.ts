@@ -1,4 +1,4 @@
-// NLC GLR Resources — video upload helper (Neon Function).
+// NLC GLR Resources — upload helper for lesson videos and course cover images (Neon Function).
 // The website is static, so it can't hold storage keys. This small function
 // checks the caller is a signed-in ADMIN, then returns a one-time upload form
 // for one file in the public "videos" bucket. It can also delete a video the
@@ -9,8 +9,11 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 const BUCKET = "videos";
 const MAX_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB per video
 const CACHE = "public, max-age=31536000, immutable";
-const TYPES: Record<string, string> = {
-  "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "video/x-m4v": "m4v",
+const KINDS = {
+  video: { folder: "lessons", max: MAX_BYTES, types: { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "video/x-m4v": "m4v" } as Record<string, string>,
+    wrongType: "Use an MP4, WebM or MOV video file.", tooBig: "That video is over 2 GB. Shrink it or use a link instead." },
+  cover: { folder: "covers", max: 10 * 1024 * 1024, types: { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as Record<string, string>,
+    wrongType: "Use a JPG, PNG or WebP image.", tooBig: "That image is over 10 MB. Save it smaller and try again." },
 };
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? "https://yhwhdesign.github.io,http://localhost:3000")
   .split(",").map((s) => s.trim()).filter(Boolean);
@@ -33,7 +36,7 @@ function signingKey(day: string) {
   return hmac(hmac(hmac(hmac("AWS4" + env("AWS_SECRET_ACCESS_KEY"), day), region), "s3"), "aws4_request");
 }
 
-function presignPost(key: string, contentType: string) {
+function presignPost(key: string, contentType: string, maxBytes: number) {
   const { amzDate, day } = stamp();
   const credential = `${env("AWS_ACCESS_KEY_ID")}/${day}/${region}/s3/aws4_request`;
   const token = env("AWS_SESSION_TOKEN");
@@ -50,7 +53,7 @@ function presignPost(key: string, contentType: string) {
     expiration: new Date(Date.now() + 60 * 60 * 1000).toISOString(), // 1 hour for big files
     conditions: [
       { bucket: BUCKET },
-      ["content-length-range", 1, MAX_BYTES],
+      ["content-length-range", 1, maxBytes],
       ...Object.entries(fields).map(([k, v]) => ({ [k]: v })),
     ],
   };
@@ -121,24 +124,23 @@ const handler = {
     if (origin && !ALLOWED_ORIGINS.includes(origin)) return reply({ error: "This site isn't allowed to upload." }, 403);
     if (!(await isAdmin(request))) return reply({ error: "Only admins can upload videos. Sign out, sign back in, and try again." }, 401);
 
-    let body: { action?: string; contentType?: string; size?: number; url?: string };
+    let body: { action?: string; kind?: string; contentType?: string; size?: number; url?: string };
     try { body = await request.json(); } catch { return reply({ error: "Bad request." }, 400); }
 
     if (body.action === "delete") {
       const url = String(body.url ?? "");
-      if (!url.startsWith(publicBase + "lessons/")) return reply({ ok: true, skipped: true });
+      if (!url.startsWith(publicBase + "lessons/") && !url.startsWith(publicBase + "covers/")) return reply({ ok: true, skipped: true });
       await deleteObject(url.slice(publicBase.length));
       return reply({ ok: true });
     }
 
+    const kind = body.kind === "cover" ? KINDS.cover : KINDS.video;
     const type = String(body.contentType ?? "");
-    const ext = TYPES[type];
-    if (!ext) return reply({ error: "Use an MP4, WebM or MOV video file." }, 400);
-    if (typeof body.size === "number" && body.size > MAX_BYTES) {
-      return reply({ error: "That video is over 2 GB. Shrink it or use a link instead." }, 400);
-    }
-    const key = `lessons/${crypto.randomUUID()}.${ext}`;
-    return reply({ ...presignPost(key, type), publicUrl: publicBase + key });
+    const ext = kind.types[type];
+    if (!ext) return reply({ error: kind.wrongType }, 400);
+    if (typeof body.size === "number" && body.size > kind.max) return reply({ error: kind.tooBig }, 400);
+    const key = `${kind.folder}/${crypto.randomUUID()}.${ext}`;
+    return reply({ ...presignPost(key, type, kind.max), publicUrl: publicBase + key });
   },
 };
 export default handler;

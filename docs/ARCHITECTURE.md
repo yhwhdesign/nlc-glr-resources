@@ -207,7 +207,7 @@ flowchart TD
 - **Course details:**
   - title, short cover title, summary
   - who can watch (Everyone / Members only)
-  - cover color (5 brand colors)
+  - cover color (5 brand colors), or a **cover picture**: picked from the repo's `assets/` folder (thumbnails from `/assets/manifest.json`) or uploaded from the computer (`CoverImage.tsx`; replaces the color everywhere via `CourseCover` / `coverStyle` in `ui.tsx`; Remove returns to the color)
   - **Publish** switch (drafts are hidden from students)
 - **Lessons:** add (title, minutes, video), edit (title, minutes, video, summary), ↑ ↓ reorder, delete.
 - **Video switch (`VideoSource.tsx`):** "Paste a link" or "Upload a file".
@@ -219,6 +219,10 @@ flowchart TD
 - **Saves:** `updateCourse()`, `deleteCourse()`, `addLesson()`, `updateLesson()`, `moveLesson()`, `deleteLesson()`.
 
 ---
+
+## 4b. The `assets/` folder
+
+Site pictures (course covers for now) live in `assets/` at the repo root. Before every dev run or build, `scripts/sync-assets.mjs` copies them into `public/assets/` (not committed) and writes `public/assets/manifest.json`. Pages refer to them as `/assets/<file>` and pass the path through `assetUrl()` (`catalog.ts`), which adds the base path (`/nlc-glr-resources` or `/nlc-glr-resources/dev` on GitHub Pages; nothing on a real domain). To add a picture: drop it in `assets/`, commit, push.
 
 ## 5. Shared pieces
 
@@ -303,7 +307,7 @@ All in `db/schema.sql`. Admins are people whose `profiles.role` is `admin` (set 
 |---|---|---|---|
 | `profiles` | id, email, name, role | Read own; create own (as student) | Read all; change roles |
 | `site_settings` | the Demo data switch (one row) | Read | Read + change |
-| `courses` | course details, order, published | Read published | Everything |
+| `courses` | course details, order, published, cover picture address (`cover_image`) | Read published | Everything |
 | `lessons` | lesson details, video link, order | Read lessons of published courses | Everything |
 | `course_access` | the lock icons (members courses) | Read own | Everything |
 | `lesson_progress` | position, % watched, completed | Read + write own | Read all |

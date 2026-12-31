@@ -10,6 +10,8 @@ export const uploadUrl = process.env.NEXT_PUBLIC_UPLOAD_URL ?? "";
 export const uploadsEnabled = neonEnabled && !!uploadUrl;
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
 export const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime", "video/x-m4v"];
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 async function callHelper<T>(body: object): Promise<T> {
   const { data } = await neon().auth.getSession();
@@ -34,12 +36,27 @@ export type UploadJob = { promise: Promise<string>; cancel: () => void };
 
 /** Uploads one video. `onProgress` gets 0–100. Resolves with the video's web address. */
 export function uploadVideo(file: File, onProgress: (pct: number) => void): UploadJob {
+  return uploadFile(file, "video", onProgress);
+}
+
+/** Uploads one course cover image. Resolves with the image's web address. */
+export function uploadCover(file: File, onProgress: (pct: number) => void = () => {}): UploadJob {
+  return uploadFile(file, "cover", onProgress);
+}
+
+function uploadFile(file: File, kind: "video" | "cover", onProgress: (pct: number) => void): UploadJob {
   let xhr: XMLHttpRequest | null = null;
   let cancelled = false;
   const promise = (async () => {
-    if (!VIDEO_TYPES.includes(file.type)) throw new Error("Use an MP4, WebM or MOV video file.");
-    if (file.size > MAX_UPLOAD_BYTES) throw new Error("That video is over 2 GB. Shrink it or use a link instead.");
+    if (kind === "video") {
+      if (!VIDEO_TYPES.includes(file.type)) throw new Error("Use an MP4, WebM or MOV video file.");
+      if (file.size > MAX_UPLOAD_BYTES) throw new Error("That video is over 2 GB. Shrink it or use a link instead.");
+    } else {
+      if (!IMAGE_TYPES.includes(file.type)) throw new Error("Use a JPG, PNG or WebP image.");
+      if (file.size > MAX_IMAGE_BYTES) throw new Error("That image is over 10 MB. Save it smaller and try again.");
+    }
     const ticket = await callHelper<{ url: string; fields: Record<string, string>; publicUrl: string }>({
+      kind,
       contentType: file.type,
       size: file.size,
     });
@@ -76,9 +93,14 @@ export function isUploadedVideo(url?: string) {
   return !!url && /\.storage\.[^/]+\.neon\.tech\/videos\/lessons\//.test(url);
 }
 
+/** True when a cover image address is one this site uploaded. */
+export function isUploadedCover(url?: string) {
+  return !!url && /\.storage\.[^/]+\.neon\.tech\/videos\/covers\//.test(url);
+}
+
 /** Removes an uploaded video from storage. Quietly does nothing for links. */
 export async function deleteUploadedVideo(url?: string) {
-  if (!uploadsEnabled || !isUploadedVideo(url)) return;
+  if (!uploadsEnabled || !(isUploadedVideo(url) || isUploadedCover(url))) return;
   try {
     await callHelper({ action: "delete", url });
   } catch {

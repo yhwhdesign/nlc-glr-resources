@@ -16,7 +16,7 @@ import type { Certificate, Course, Lesson, LessonProgress, Note, User } from "./
 // ---------- Row <-> app shape ----------
 type CourseRow = {
   slug: string; title: string; cover_title: string; summary: string; access_type: "free" | "members";
-  is_published: boolean; cover_bg: string; cover_fg: string; sort_order: number;
+  is_published: boolean; cover_bg: string; cover_fg: string; cover_image?: string | null; sort_order: number;
 };
 type LessonRow = {
   id: string; course_slug: string; title: string; summary: string; duration_sec: number; video_url: string; sort_order: number;
@@ -25,7 +25,7 @@ type LessonRow = {
 function toCourse(r: CourseRow, lessons: LessonRow[]): Course {
   return {
     slug: r.slug, title: r.title, coverTitle: r.cover_title, summary: r.summary, accessType: r.access_type,
-    isPublished: r.is_published, coverBg: r.cover_bg, coverFg: r.cover_fg,
+    isPublished: r.is_published, coverBg: r.cover_bg, coverFg: r.cover_fg, coverImage: r.cover_image ?? "",
     lessons: lessons
       .filter((l) => l.course_slug === r.slug)
       .sort((a, b) => a.sort_order - b.sort_order)
@@ -38,7 +38,7 @@ function toCourse(r: CourseRow, lessons: LessonRow[]): Course {
 function courseRow(c: Course, sortOrder: number): CourseRow {
   return {
     slug: c.slug, title: c.title, cover_title: c.coverTitle, summary: c.summary, access_type: c.accessType,
-    is_published: c.isPublished, cover_bg: c.coverBg, cover_fg: c.coverFg, sort_order: sortOrder,
+    is_published: c.isPublished, cover_bg: c.coverBg, cover_fg: c.coverFg, cover_image: c.coverImage ?? "", sort_order: sortOrder,
   };
 }
 function lessonRow(l: Lesson): LessonRow {

@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { coverStyle } from "@/components/ui";
 import {
   createCourse, editCourseHref, courseHref, exportContent, formatDuration, importContent, moveCourse, neonEnabled, setDemoMode,
   useAllCourses, useSettings,
@@ -106,7 +107,7 @@ export default function AdminCoursesPage() {
         {courses.map((c, i) => (
           <section key={c.slug} className={card}>
             <div className="flex flex-wrap items-center gap-4 p-4">
-              <span className="display flex h-16 w-24 items-end rounded-[10px] p-2 text-[15px]" style={{ background: c.coverBg, color: c.coverFg }}>{c.coverTitle}</span>
+              <span className="display flex h-16 w-24 items-end rounded-[10px] p-2 text-[15px]" style={coverStyle(c)}>{c.coverImage ? "" : c.coverTitle}</span>
               <div className="flex min-w-[200px] flex-1 flex-col">
                 <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
                   {c.title}

@@ -370,6 +370,8 @@ See the launch checklist in section 15.
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-31 | Cover pictures come from the repo's `assets/` folder (picked in admin); upload-to-Neon kept as a backup | Owner wants covers kept in the repo; the browser can't commit to GitHub safely |
+| 2026-12-31 | Course cover pictures uploadable (replace the color tile; color stays as fallback) | Owner has cover art for some courses |
 | 2026-12-31 | Lesson video = link **or** upload. Uploads go to Neon storage (public bucket) via a small Neon Function that checks for an admin | Owner wants uploads now; Neon needs no new account. Temporary: 5 GB/month data-out limit, move before launch |
 | 2026-12-12 | Theme from newlifechurch.tv; layout ideas from mynuvie.com | Matches the church's brand |
 | 2026-12-12 | Centered logo, menu split left/right; hamburger on small screens; no search box; no ticker for now | Owner's direction |
@@ -531,4 +533,6 @@ The database (Neon) and videos (R2) live on their own services, so only the app 
 - **Video link or upload:** new switch in the admin lesson form (add and edit). Links handle .mp4, Dropbox, YouTube, Vimeo, Google Drive. Uploads go to Neon storage through the `upload` Neon Function (deployed on **dev**; deploy to **main** before merging). Minutes fill in from the uploaded file. Deleting a lesson/course or replacing a video deletes the uploaded file.
 - New: `src/lib/upload.ts`, `src/lib/video.ts`, `src/app/admin/course/VideoSource.tsx`, `functions/upload/`. Workflow passes `NEXT_PUBLIC_UPLOAD_URL` per branch (not a secret, so it's written in the workflow).
 - **Next:** owner pushes to `dev`, tests an upload on the dev site; then deploy the function to main and merge.
+- **Cover pictures (same session):** admins can upload a course cover picture (JPG/PNG/WebP, up to 10 MB, best 1600 × 1200) under Cover on the course editor; Remove goes back to the color tile. Stored in Neon storage (`videos/covers/…`) through the same `upload` function (redeployed on dev with image support). New `courses.cover_image` column added on **both** Neon branches (and in `db/schema.sql`). The picture shows on course cards, the course page, Continue watching, My Learning, and the admin list.
+- **`assets/` folder (owner added):** pictures for the site live in the repo's `assets/` folder (first one: `foundations-cover.png`). `scripts/sync-assets.mjs` runs before every `npm run dev` / `npm run build`, copies `assets/` to `public/assets/` (git-ignored) and writes `manifest.json`. The course editor's Cover section shows these as thumbnails to pick from; the course saves the path (`/assets/…`) and `assetUrl()` adds the site's base path, so it works on dev, live, and future hosting. Uploading from the computer still works (Neon storage) for when a push isn't handy. A browser can't write files into the GitHub repo, so **new assets arrive by committing them and pushing**.
 

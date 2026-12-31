@@ -41,6 +41,7 @@ create table if not exists public.courses (
   is_published boolean not null default false,
   cover_bg     text not null default '#0D2E49',
   cover_fg     text not null default '#F7F7F7',
+  cover_image  text not null default '',  -- uploaded cover picture address (added 2026-12-31)
   sort_order   int  not null default 0,
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now()
@@ -173,3 +174,6 @@ create policy certs_insert on public.certificates for insert to authenticated
   with check (user_id = (select auth.user_id()));
 create policy certs_admin  on public.certificates for update to authenticated
   using ((select public.is_admin())) with check ((select public.is_admin()));
+
+-- 2026-12-31: for databases created before cover images existed
+alter table public.courses add column if not exists cover_image text not null default '';

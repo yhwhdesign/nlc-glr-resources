@@ -4,8 +4,8 @@ Lets admins upload lesson videos from the static site. The browser can't hold st
 keys, so this function:
 
 1. checks the caller's Neon Auth sign-in token and that their profile role is `admin`,
-2. returns a one-time upload form for `videos/lessons/<random>.mp4` (max 2 GB, 1 hour),
-3. can delete a video the site uploaded (when a lesson or course is deleted or the video replaced).
+2. returns a one-time upload form for a lesson video (`videos/lessons/<random>.mp4`, max 2 GB) or a course cover picture (`videos/covers/<random>.jpg`, max 10 MB),
+3. can delete a file the site uploaded (when a lesson or course is deleted or the video replaced).
 
 The browser then uploads straight to Neon storage. Videos live in the **public** `videos`
 bucket, so anyone with a video's address can watch it (the address is random and long).
