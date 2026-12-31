@@ -10,6 +10,7 @@ import "@fontsource/outfit/600.css";
 import "@fontsource/crimson-text/400-italic.css";
 import "./globals.css";
 import { EnvBanner } from "@/components/EnvBanner";
+import { AuthGate } from "@/components/AuthGate";
 
 export const metadata: Metadata = {
   title: { default: "NLC GLR Resources", template: "%s · NLC GLR Resources" },
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className="h-full antialiased">
       <body className="flex min-h-full flex-col bg-charcoal text-off">
         <EnvBanner />
+        <AuthGate />
         {children}
       </body>
     </html>

@@ -19,7 +19,7 @@ export default function ProfilePage() {
         <div><dt className="text-xs uppercase tracking-[1.5px] text-mist">Role</dt><dd className="text-lg capitalize">{user?.role}</dd></div>
       </dl>
       <div className="mt-8 flex flex-wrap gap-3">
-        <button type="button" className="btn bg-teal text-charcoal" onClick={() => { signOut(); router.replace("/welcome/"); }}>
+        <button type="button" className="btn bg-teal text-charcoal" onClick={async () => { await signOut(); router.replace("/welcome/"); }}>
           Sign out
         </button>
         <button
@@ -35,8 +35,8 @@ export default function ProfilePage() {
         </button>
       </div>
       <p className="mt-4 text-sm text-mist">
-        Erases everything this site saved in this browser: progress, notes, certificates, access changes, and any
-        courses entered in admin. Export a backup from Admin → Courses first.
+        Erases everything this site saved in this browser (demo progress and notes, and any courses entered in admin
+        while the site isn&apos;t connected to the database). Content saved in the database is not affected.
       </p>
     </main>
   );

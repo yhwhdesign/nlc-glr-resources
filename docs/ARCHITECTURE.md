@@ -3,7 +3,7 @@
 What each page does, who can see it, what data it reads and saves, and how the pages talk to each other.
 **Keep this updated whenever a page or data function is added or changed.**
 
-Last updated: 2026-12-30 (added Demo data switch + course editor)
+Last updated: 2026-12-31 (connected the Neon database: real accounts + shared data)
 
 ---
 
@@ -15,43 +15,66 @@ An admin switch in the admin sidebar, **Demo data**, decides what the whole site
 
 | | Demo data **ON** (default) | Demo data **OFF** |
 |---|---|---|
-| Courses | 4 sample courses | Only the courses an admin adds on **Admin → Courses & videos** (empty at first) |
-| Learners (admin) | 5 sample people | Only you, until real accounts exist (Phase 2) |
+| Courses | 4 sample courses | Only the courses an admin adds on **Admin → Courses & videos** (empty at first; saved in Neon when connected) |
+| Learners (admin) | 5 sample people | Everyone who has created an account (database connected), or just you (browser-only) |
 | Progress, notes, certificates, access | Kept separately for demo | Kept separately for live |
 
 The site looks exactly the same either way. Switching back and forth never mixes the two: each mode has its own saved data (section 6).
 
-### Today: GitHub Pages (no server, no database)
+### Where data lives: Neon database (connected) or this browser (not connected)
 
-GitHub Pages only serves files (HTML, CSS, JavaScript). There's no server and no database, so:
+The site is still plain files on **GitHub Pages**, with no server of our own. It talks **straight from the browser to Neon**:
 
-- **Everything is saved in the browser** (localStorage): the switch, the courses you enter, sign-in, progress, notes. It's private to that one browser and doesn't sync to other people or devices.
-- **Sign-in is a demo:** no password is checked or sent anywhere.
-- **Export / Import backup** (Admin → Courses) saves the courses you entered to a file, so they can be moved to another browser now, and loaded into Neon later.
+- **Neon Auth** (Managed Better Auth) handles real accounts: create account, sign in, sign out.
+- **Neon Data API** reads and writes the database over HTTPS. Every request carries the signed-in person's token.
+- **Row-Level Security** rules in `db/schema.sql` decide what each person may touch:
+  - Students: their own profile, progress, notes and certificates; published courses.
+  - Admins: courses, lessons, access, everyone's progress.
+  - Nobody can read someone else's notes.
+
+Whether a build is connected depends on two addresses baked in at build time (`NEXT_PUBLIC_NEON_AUTH_URL`, `NEXT_PUBLIC_NEON_DATA_API_URL`):
+
+| Build | Addresses from | Database |
+|---|---|---|
+| Live site (`main`) | GitHub Variables `NEON_*_PROD` | Neon branch `main` |
+| Dev site (`dev`) | GitHub Variables `NEON_*_DEV` | Neon branch `dev` |
+| Your Mac (`npm run dev`) | `.env.local` | Neon branch `dev` |
+| Any build without them | (none) | **Browser-only mode:** demo sign-in, data saved in that browser (the old behavior) |
+
+Setup steps: `docs/NEON-SETUP.md`.
 
 ```mermaid
 flowchart LR
-  Browser["Visitor's browser"] -->|loads pages| Pages["GitHub Pages<br/>(HTML/CSS/JS files)"]
-  subgraph Browser
+  subgraph Browser["Visitor's browser"]
     P["Pages<br/>(src/app)"] --> D["Data layer<br/>(src/lib/data)"]
-    D -->|demo ON| S["sample.ts<br/>(sample courses + learners)"]
-    D --> L["localStorage<br/>(settings, entered courses,<br/>progress, notes…)"]
+    D --> ST["Local store<br/>(instant screen updates + cache)"]
+    D -->|demo ON| S["sample.ts"]
+    D -->|"live mode"| LV["live.ts"]
   end
+  GH["GitHub Pages<br/>(the files)"] -.->|loads| Browser
+  LV -->|sign in| NA["Neon Auth"]
+  LV -->|"read / write + token"| API["Neon Data API"]
+  API --> DB[("Neon Postgres<br/>RLS rules decide access")]
+  NA --> DB
 ```
 
-### Later: real hosting (when the church provides it)
+**How a change is saved (live mode):**
+1. The data layer updates the local store, so the screen changes instantly.
+2. `live.ts` sends the change to Neon. Typing in admin waits ~0.7 s after you stop before saving.
+3. If Neon refuses or can't be reached, a red message appears and the data is reloaded from Neon, so the screen matches what's really saved.
 
-The pages stay the same. Only the inside of the data layer changes: instead of localStorage it calls the server, and the server talks to Neon (database), R2 (videos) and Resend (email). The Demo switch becomes a setting stored in the database.
+On page load, `AuthGate` asks Neon who's signed in, creates their profile row the first time (always as a student), and loads everything they're allowed to see (`syncAll`).
 
-```mermaid
-flowchart LR
-  P["Pages"] --> D["Data layer<br/>(same function names)"]
-  D -->|HTTPS| API["Server / API<br/>(Next.js on the host)"]
-  API --> N[("Neon Postgres<br/>dev + main branches")]
-  API --> R[("R2<br/>videos, certificates")]
-  API --> E["Resend<br/>(emails)"]
-  API --> A["Better Auth<br/>(real sign-in)"]
-```
+**Demo data** (switch ON) is always a sandbox in the browser: sample courses, and any progress or notes made while demo is on stay local. With the database connected, the switch itself is saved in the database, so it's the same for everyone.
+
+### Later: hosting with a server (when the church provides it)
+
+The database, accounts and security rules stay exactly as they are. A server only adds what a browser can't do safely on its own:
+- **Certificate emails** through Resend.
+- **Video uploads** into R2.
+- A **"forgot password"** screen (Neon Auth supports it; just not built yet).
+
+Pointing the host at the repo is covered in `project-state.md` §17.
 
 **The one rule that makes this work:** pages never touch storage directly. They only call functions from `@/lib/data`.
 
@@ -108,7 +131,7 @@ flowchart TD
 - Members course without access → the course page shows a lock, and the player shows "Members course".
 - Draft (unpublished) course → students get "Course not found"; admins can preview it.
 
-> On GitHub Pages these checks run in the browser, so they're for the demo only. On real hosting they move to the server so they can't be bypassed.
+> These screen checks are for friendly redirects. The real protection is in the database: with Neon connected, the Row-Level Security rules refuse data to anyone who isn't allowed, whatever the browser does.
 
 ---
 
@@ -116,9 +139,9 @@ flowchart TD
 
 ### `/welcome/`: the gate
 - **Does:** big logo, headline, and a Sign in / Create account card. The campus photo (`public/campus.jpg`, not added yet) sits faintly behind.
-- **Saves:** `signIn(name, email, asAdmin)` → session.
-- **Goes to:** `/` (student) or `/admin/` (demo admin checkbox).
-- **Later:** Better Auth (real passwords; reset emails through Resend).
+- **Connected to Neon:** real accounts. `realSignIn(email, password)` / `realSignUp(name, email, password)` → Neon Auth, then profile + data load. Friendly error messages for a wrong password, an existing account, or no connection.
+- **Not connected:** demo sign-in `signIn(name, email, asAdmin)` with a "Sign in as an admin (demo)" box; nothing leaves the browser.
+- **Goes to:** `/` (student) or `/admin/` (admin). Already signed in? It skips straight in.
 
 ### `/`: home
 - **Does:** hero with Start/Continue for the first course that has lessons; "Continue watching" for courses you've started; the course grid (or "No courses yet"); "How it works".
@@ -153,7 +176,7 @@ flowchart TD
 
 ### `/profile/`
 - **Does:** name, email, role; Sign out; **Clear all saved data** (two clicks).
-- **Clear all saved data erases everything in this browser, including courses entered in admin.** Export a backup first.
+- **Clear all saved data** erases what's kept in this browser: demo progress and notes, and courses entered while the site isn't connected to the database. Nothing in the Neon database is touched; with Neon connected, signing back in reloads everything.
 
 ### `/admin/`: learners (admins only)
 - **Does:**
@@ -161,7 +184,7 @@ flowchart TD
   - A table with one **lock button per members course** (click to give or remove access).
   - Progress in the first course.
   - Certificate **Resend**.
-- **Demo on:** 5 sample people. **Demo off:** only you, with a note that the full list needs real accounts. With no courses yet, it shows an "Add a course" prompt.
+- **Demo on:** 5 sample people. **Demo off:** everyone with an account (database connected) or just you (browser-only). With no courses yet, it shows an "Add a course" prompt. Resend logs a count; the email itself needs a server (later).
 - **Reads:** `useLearners()`, `useLearnerProgress()`, `useAllCourses()`, `useAccess()`, `useCertificateSends()`.
 - **Saves:** `toggleAccess()`, `sendCertificate()`.
 
@@ -197,7 +220,8 @@ flowchart TD
 | `src/components/RequireSignIn.tsx` | Both layouts | The gate logic (section 3) |
 | `src/components/SiteHeader.tsx` | Student layout | Centered logo, split menu, hamburger + full-screen menu under 860 px |
 | `src/components/SiteFooter.tsx` | Student layout | Small logo, links, © line |
-| `src/components/EnvBanner.tsx` | Root layout | Top strip: Live / DEV / Local, and demo data vs real content |
+| `src/components/EnvBanner.tsx` | Root layout | Top strip: Live / DEV / Local, and demo data vs real content (database or browser) |
+| `src/components/AuthGate.tsx` | Root layout | On load: asks Neon who's signed in and loads their data; shows a red message if a save fails |
 | `src/components/EmptyState.tsx` | Home, course, lesson | "Nothing here yet" box (shows "Add a course" to admins) |
 | `src/components/Logo.tsx` | Header, footer, welcome, admin | Text logo in 3 sizes |
 | `src/components/ui.tsx` | Many pages | `ProgressBar`, `PlayIcon`, `CourseCover`, `CourseCard` |
@@ -212,8 +236,10 @@ flowchart TD
 | `types.ts` | Shapes: Course, Lesson, User, LessonProgress, Note, Certificate, SiteSettings |
 | `sample.ts` | Demo courses, learners, progress, access (**no real NLC content**) |
 | `catalog.ts` | Find helpers (`findCourse`, `findLesson`, `findNextLesson`), `slugify`, link builders (`courseHref`, `lessonHref`, `editCourseHref`), time formatting |
-| `store.ts` | Browser storage + re-rendering when data changes (`useStored`, `useHydrated`) |
-| `index.ts` | **The functions pages call** (re-exports `catalog.ts`) |
+| `store.ts` | Local store: browser storage + re-rendering when data changes (`useStored`, `useHydrated`, `clearKeys`) |
+| `live.ts` | **Neon:** `bootstrapAuth`, `syncAll`, `realSignIn/Up/Out`, and one `db…` write per kind of change |
+| `index.ts` | **The functions pages call** (re-exports `catalog.ts`). Updates the local store, then calls `live.ts` when the change belongs in the database |
+| `../neon.ts` | Creates the Neon client from the two build-time addresses; `neonEnabled` |
 
 **Functions and where they're used**
 
@@ -232,7 +258,9 @@ flowchart TD
 | `useCertificateSends` / `sendCertificate` | Admin resend | Admin learners |
 | `useNotes` / `addNote` / `deleteNote` | Timestamped notes | Lesson, My Learning |
 | `useLearners` / `useLearnerProgress` | Admin learner views | Admin learners |
-| `resetDemo` | Clear everything in this browser | Profile |
+| `resetDemo` | Clear everything in this browser (not the database) | Profile |
+| `useAuthReady` / `useSyncError` | Sign-in check finished? / last failed save | Guards, AuthGate |
+| `realSignIn` / `realSignUp` / `bootstrapAuth` / `syncAll` | Neon accounts + loading | Welcome, AuthGate |
 
 **Rules built in**
 - A lesson is complete at **90% watched** (`COMPLETE_AT_PCT`) or Mark complete.
@@ -240,48 +268,52 @@ flowchart TD
 - Free courses: every signed-in person. Members courses: need access (admins always can).
 - Drafts are only visible to admins.
 
-### Where things are saved today (browser localStorage, all prefixed `nlcglr:`)
+### What's kept in the browser (localStorage, all prefixed `nlcglr:`)
+
+With Neon connected, the `live:` keys are only a **cache** of the database (cleared on sign-out). Without Neon, they *are* the data.
 
 | Key | Holds |
 |---|---|
-| `settings` | `{ demo: true/false }` |
-| `session` | The demo signed-in user (shared by both modes) |
-| `live:courses` | **Courses and lessons entered in admin** |
+| `settings` | `{ demo: true/false }` (copy of `site_settings` when connected) |
+| `session` | Who's signed in: id, name, email, role |
+| `live:courses` | Courses with their lessons |
 | `demo:progress` / `live:progress` | Lesson id → position, % watched, completed time |
 | `demo:notes` / `live:notes` | Notes (lesson, time in video, text) |
-| `demo:certificates` / `live:certificates` | Issued certificates |
+| `demo:certificates` / `live:certificates` | Your certificates |
 | `demo:access` / `live:access` | User id → members courses they can watch |
-| `demo:cert-sends` / `live:cert-sends` | Admin resend counts |
+| `demo:cert-sends` / `live:cert-sends` | Resend counts |
+| `live:learners`, `live:all-progress` | Admin only: everyone's profiles and completed lessons |
+| `auth-ready`, `sync-error` | In memory only (not saved): sign-in check done; last save error |
 
----
+## 7. Database tables (Neon) and who can do what
 
-## 7. What changes on real hosting
+All in `db/schema.sql`. Admins are people whose `profiles.role` is `admin` (set with `db/make-admin.sql`).
 
-| Data function | Today | Later: API call | Later: Neon table(s) |
+| Table | Holds | Students | Admins |
 |---|---|---|---|
-| `useSettings` / `setDemoMode` | localStorage | `GET/POST /api/admin/settings` | `site_content` (key `demo`) |
-| `useAllCourses` / `useCourses` | sample.ts or localStorage | `GET /api/courses` | `courses`, `lessons` |
-| `createCourse` … `moveLesson` | localStorage | `POST/PATCH/DELETE /api/admin/courses…` | `courses`, `lessons` |
-| `importContent` | replaces localStorage | one-time import script → Neon | `courses`, `lessons` |
-| `signIn` / `signOut` / `useSession` | localStorage | Better Auth | Better Auth tables + `users` |
-| `saveProgress` / `markComplete` / `useProgress` | localStorage | `/api/progress` | `lesson_progress`, `course_enrollments` |
-| certificate issue | localStorage | Server makes the PDF → R2 → Resend | `certificates`, `email_log` |
-| `useNotes` / `addNote` / `deleteNote` | localStorage | `/api/notes` | `notes` |
-| `useAccess` / `toggleAccess` | localStorage | `/api/admin/access` | `course_access` |
-| `useLearners` | sample / just you | `/api/admin/learners` | `users` + progress |
-| Video | pasted .mp4 link or stand-in | upload in admin → R2; signed URL to play | `lessons.video_key` |
+| `profiles` | id, email, name, role | Read own; create own (as student) | Read all; change roles |
+| `site_settings` | the Demo data switch (one row) | Read | Read + change |
+| `courses` | course details, order, published | Read published | Everything |
+| `lessons` | lesson details, video link, order | Read lessons of published courses | Everything |
+| `course_access` | the lock icons (members courses) | Read own | Everything |
+| `lesson_progress` | position, % watched, completed | Read + write own | Read all |
+| `notes` | timestamped notes | Read + write own | **No access** (private) |
+| `certificates` | code, issued date, resend count | Read + create own | Read all; update resend count |
 
-**Moving steps:**
-1. Remove `output: "export"` and `basePath` from `next.config.ts`.
-2. Add the API routes and Neon connection.
-3. Change the inside of each function in `src/lib/data/index.ts` from localStorage to `fetch`.
-4. Import the backup file into Neon.
-5. Move the sign-in checks to the server.
-6. Optionally switch to tidy URLs in `catalog.ts`.
+**Data function → table**
 
-The pages themselves don't change.
+| Function | Table(s) |
+|---|---|
+| `useSettings` / `setDemoMode` | `site_settings` |
+| `useAllCourses` / `useCourses` / course + lesson editing / `importContent` | `courses`, `lessons` |
+| `signIn…` / `useSession` | Neon Auth (`neon_auth` schema) + `profiles` |
+| `useProgress` / `saveProgress` / `markComplete` | `lesson_progress` |
+| certificate issue / `useCertificates` / `sendCertificate` | `certificates` |
+| `useNotes` / `addNote` / `deleteNote` | `notes` |
+| `useAccess` / `toggleAccess` | `course_access` |
+| `useLearners` / `useLearnerProgress` | `profiles`, `lesson_progress` (admin) |
 
----
+**Still needs a server later:** certificate **emails** (Resend), video **uploads** (R2), "forgot password" screen. **Moving to the church's host:** connect the repo; keep the same two Neon addresses as environment variables; optionally remove `output: "export"` once server features are added.
 
 ## 8. Adding a new page: checklist
 

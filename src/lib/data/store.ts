@@ -27,13 +27,26 @@ export function readKey<T>(key: string, fallback: T): T {
   return value;
 }
 
-export function writeKey<T>(key: string, value: T) {
+export function writeKey<T>(key: string, value: T, opts: { persist?: boolean } = {}) {
   cache.set(key, value);
-  try {
-    window.localStorage.setItem(PREFIX + key, JSON.stringify(value));
-  } catch {
-    // ignore; the in-memory cache still works for this visit
+  if (opts.persist !== false) {
+    try {
+      window.localStorage.setItem(PREFIX + key, JSON.stringify(value));
+    } catch {
+      // ignore; the in-memory cache still works for this visit
+    }
   }
+  emit();
+}
+
+/** Removes every saved key that starts with `start` (e.g. "live:"). */
+export function clearKeys(start: string) {
+  [...cache.keys()].filter((k) => k.startsWith(start)).forEach((k) => cache.delete(k));
+  try {
+    Object.keys(window.localStorage)
+      .filter((k) => k.startsWith(PREFIX + start))
+      .forEach((k) => window.localStorage.removeItem(k));
+  } catch {}
   emit();
 }
 

@@ -1,24 +1,44 @@
 "use client";
-// Sign in / create account card. DEMO ONLY on GitHub Pages: no password is checked or sent anywhere.
-// On real hosting this posts to Better Auth instead (see docs/ARCHITECTURE.md).
+// Sign in / create account card.
+// - Connected to Neon: real accounts (email + password) through Neon Auth.
+// - Not connected (local dev without .env.local): demo sign-in, nothing leaves the browser.
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { signIn } from "@/lib/data";
+import { useEffect, useState } from "react";
+import { neonEnabled, realSignIn, realSignUp, signIn, useAuthReady, useSession } from "@/lib/data";
 
 const field = "h-12 rounded-lg border border-off/20 bg-off/5 px-3.5 text-base text-off";
 const label = "text-[13px] uppercase tracking-[1px] text-mist";
 
 export function WelcomeForm() {
   const router = useRouter();
+  const user = useSession();
+  const authReady = useAuthReady();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [asAdmin, setAsAdmin] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function submit(e: React.FormEvent) {
+  // Already signed in? Go straight in.
+  useEffect(() => {
+    if (authReady && user) router.replace(user.role === "admin" ? "/admin/" : "/");
+  }, [authReady, user, router]);
+
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    signIn(name, email, asAdmin);
-    router.push(asAdmin ? "/admin/" : "/");
+    setError(null);
+    if (!neonEnabled) {
+      signIn(name, email, asAdmin);
+      router.push(asAdmin ? "/admin/" : "/");
+      return;
+    }
+    setBusy(true);
+    const err = mode === "in" ? await realSignIn(email, password) : await realSignUp(name, email, password);
+    setBusy(false);
+    if (err) setError(err);
+    // On success the effect above sends them in.
   }
 
   const tab = (m: "in" | "up", text: string) => (
@@ -26,7 +46,10 @@ export function WelcomeForm() {
       type="button"
       role="tab"
       aria-selected={mode === m}
-      onClick={() => setMode(m)}
+      onClick={() => {
+        setMode(m);
+        setError(null);
+      }}
       className={`h-11 rounded-md text-sm font-semibold uppercase tracking-[1.5px] ${mode === m ? "bg-teal text-charcoal" : "text-mist"}`}
     >
       {text}
@@ -52,19 +75,33 @@ export function WelcomeForm() {
         </div>
         <div className="flex flex-col gap-2">
           <label htmlFor="w-pass" className={label}>Password</label>
-          {/* Intentionally not stored or sent: this demo has no backend. Use any text. */}
-          <input id="w-pass" type="password" className={field} autoComplete={mode === "in" ? "current-password" : "new-password"} />
+          <input
+            id="w-pass"
+            type="password"
+            className={field}
+            autoComplete={mode === "in" ? "current-password" : "new-password"}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            minLength={neonEnabled ? 8 : undefined}
+            required={neonEnabled}
+          />
+          {neonEnabled && mode === "up" && <span className="text-xs text-mist">At least 8 characters.</span>}
         </div>
-        <label className="flex items-center gap-3 text-sm text-mist">
-          <input type="checkbox" checked={asAdmin} onChange={(e) => setAsAdmin(e.target.checked)} className="h-5 w-5 accent-teal" />
-          Sign in as an admin (demo)
-        </label>
-        <button type="submit" className="btn mt-1 h-[52px] bg-teal text-charcoal">
-          {mode === "in" ? "Sign in" : "Create free account"}
+        {!neonEnabled && (
+          <label className="flex items-center gap-3 text-sm text-mist">
+            <input type="checkbox" checked={asAdmin} onChange={(e) => setAsAdmin(e.target.checked)} className="h-5 w-5 accent-teal" />
+            Sign in as an admin (demo)
+          </label>
+        )}
+        {error && <p role="alert" className="rounded-lg bg-[#B3261E]/20 px-3 py-2 text-sm text-off">{error}</p>}
+        <button type="submit" disabled={busy} className="btn mt-1 h-[52px] bg-teal text-charcoal disabled:opacity-60">
+          {busy ? "One moment…" : mode === "in" ? "Sign in" : "Create free account"}
         </button>
       </form>
       <p className="mt-4 text-center text-xs leading-relaxed text-mist">
-        Demo site: don&apos;t use a real password. Nothing you type leaves this browser.
+        {neonEnabled
+          ? "Your progress and notes are saved to your account."
+          : "Demo mode: don't use a real password. Nothing you type leaves this browser."}
       </p>
     </div>
   );

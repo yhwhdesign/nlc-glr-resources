@@ -5,7 +5,7 @@ import Link from "next/link";
 import { sendCertificate, toggleAccess, useAccess, useAllCourses, useCertificateSends, useLearnerProgress, useLearners } from "@/lib/data";
 
 export default function AdminLearnersPage() {
-  const { learners, isSample } = useLearners();
+  const { learners, isSample, onlyMe } = useLearners();
   const learnerProgress = useLearnerProgress();
   const courses = useAllCourses();
   const lockable = courses.filter((c) => c.accessType === "members");
@@ -58,9 +58,14 @@ export default function AdminLearnersPage() {
         ))}
       </div>
 
-      {!isSample && (
+      {onlyMe && (
         <p className="rounded-lg bg-[#EAF4F7] px-4 py-3 text-sm text-teal-dark">
-          A list of everyone who signs up needs real accounts (Phase 2, once there&apos;s a server). For now this shows only you.
+          This build isn&apos;t connected to the database, so it shows only you. Connect Neon to see everyone who signs up.
+        </p>
+      )}
+      {!isSample && !onlyMe && (
+        <p className="rounded-lg bg-[#EAF4F7] px-4 py-3 text-sm text-teal-dark">
+          Everyone who has created an account. &quot;Resend&quot; logs the request; certificate emails start once the site has a server.
         </p>
       )}
 

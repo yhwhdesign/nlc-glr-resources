@@ -3,6 +3,11 @@
 #   dev         -> https://<user>.github.io/<repo>/dev/
 # GitHub Pages allows one site per repo, so the dev build lives in a /dev/ folder of that site.
 # One-time setup: repo Settings -> Pages -> Source: "GitHub Actions".
+# Database: repo Settings -> Secrets and variables -> Actions -> Variables tab, add
+#   NEON_AUTH_URL_PROD, NEON_DATA_API_URL_PROD   (Neon branch "main" -> live site)
+#   NEON_AUTH_URL_DEV,  NEON_DATA_API_URL_DEV    (Neon branch "dev"  -> dev site)
+# They're public addresses (they end up in the browser anyway), so Variables, not Secrets.
+# If they're missing, that site builds in browser-only mode.
 name: Deploy to GitHub Pages
 
 on:
@@ -45,6 +50,9 @@ jobs:
 
       - name: Build prod (main)
         working-directory: main
+        env:
+          NEXT_PUBLIC_NEON_AUTH_URL: ${{ vars.NEON_AUTH_URL_PROD }}
+          NEXT_PUBLIC_NEON_DATA_API_URL: ${{ vars.NEON_DATA_API_URL_PROD }}
         run: |
           npm ci
           BASE_PATH="/$REPO" SITE_ENV=prod npm run build
@@ -52,6 +60,9 @@ jobs:
       - name: Build dev
         if: steps.dev.outcome == 'success'
         working-directory: dev
+        env:
+          NEXT_PUBLIC_NEON_AUTH_URL: ${{ vars.NEON_AUTH_URL_DEV }}
+          NEXT_PUBLIC_NEON_DATA_API_URL: ${{ vars.NEON_DATA_API_URL_DEV }}
         run: |
           npm ci
           BASE_PATH="/$REPO/dev" SITE_ENV=dev npm run build

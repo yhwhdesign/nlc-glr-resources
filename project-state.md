@@ -3,9 +3,9 @@
 > One living document. It holds the plan, what's done, what's next, and every decision we made.
 > **Rule:** update this file at the end of every work session and commit it with the code (it lives in the repo root once the repo exists).
 
-**Last updated:** 2026-12-30
-**Current phase:** Phase 1A (static demo on GitHub Pages) is built and tested. The repo is waiting to be pushed.
-**Next action:** Push the repo and turn on GitHub Pages (section 0). After that: Phase 1B, wiring Neon once there's a server.
+**Last updated:** 2026-12-31
+**Current phase:** Phase 1B: the Neon database and real accounts are wired in (still on GitHub Pages, still free). Waiting on Neon setup.
+**Next action:** Follow `docs/NEON-SETUP.md` (create the Neon project, run `db/schema.sql`, add 4 GitHub Variables), then test sign-up, admin and courses on the dev site.
 
 ---
 
@@ -18,12 +18,13 @@
 | Interactive demo with sample data | ✅ Done |
 | Tech stack, branch plan, data model | ✅ Done |
 | Static demo app on GitHub Pages (all 7 designed screens, sample data, browser storage) | ✅ Built and tested locally |
-| GitHub repo + Pages (main = live, dev = /dev/) | ⬜ Push from Terminal (section 0) |
+| GitHub repo + Pages (main = live, dev = /dev/) | ✅ Repo pushed; ⬜ confirm Pages is turned on |
 | Architecture doc (`docs/ARCHITECTURE.md`) | ✅ Done |
 | Repo pushed (`main` + `dev`) | ✅ Done 2026-12-30 |
 | Admin **Demo data** switch + course/lesson editor + export/import | ✅ Built (on `dev`) |
-| Accounts (Neon, Resend; hosting TBD) | ⬜ Needed for Phase 1B |
-| Real backend (Phases 1B–7) | ⬜ Waiting on a server (hosting decision) |
+| Neon database + real accounts (code) | ✅ Built 2026-12-31: Data API + Neon Auth + RLS, no server needed |
+| Neon project set up (`main` + `dev` branches) | ✅ Done 2026-12-31 (project `nlc-glr-resources`, values in `docs/NEON-SETUP.md`); ⬜ GitHub Variables + first admin |
+| Server-only features (certificate emails, video uploads, forgot-password screen) | ⬜ Later, with hosting |
 | Go-live (Phase 8) | ⬜ After build and testing |
 
 ---
@@ -109,7 +110,7 @@ A free video-course site plus an installable app (PWA) for the New Life Church G
 | `dev` | **Dev / test site** | `https://yhwhdesign.github.io/nlc-glr-resources/dev/` | Same |
 | `feature/*`, `fix/*` | One change at a time | Your Mac (`npm run dev`) | Same |
 
-One workflow (`.github/workflows/pages.yml`) builds both branches on every push and publishes them together, because Pages allows one site per repo. Neon isn't connected yet: a static site can't keep the database password secret. The data layer (`src/lib/data`) is built so Neon drops in later without changing the pages.
+One workflow (`.github/workflows/pages.yml`) builds both branches on every push and publishes them together, because Pages allows one site per repo. **Database (2026-12-31):** each site talks straight to its own Neon branch through Neon's Data API, with real sign-in (Neon Auth) and Row-Level Security rules (`db/schema.sql`). No password is in the site: the browser only knows two public addresses, set per branch in GitHub Variables (`NEON_*_PROD`, `NEON_*_DEV`). Setup: `docs/NEON-SETUP.md`.
 
 **Later (once there's a server): two live sites, two Neon databases.** The original plan, kept for when hosting arrives:
 
@@ -121,14 +122,11 @@ One workflow (`.github/workflows/pages.yml`) builds both branches on every push 
 
 **Flow:** `feature/x` → PR into `dev` → test on the dev site → PR `dev` → `main` → the live site updates automatically.
 
-**What GitHub Pages can't do (accepted for now):**
-- GitHub Pages only serves static files (HTML, CSS, JavaScript). It can't run the server code we need for sign-in, private videos, saving progress and notes, or sending certificate emails.
-- A static page can't safely hold the Neon database password: anyone could read it in their browser.
-- GitHub says Pages shouldn't be used for sending passwords.
+**What GitHub Pages can and can't do (updated 2026-12-31):**
+- It only serves files, but that's now enough for accounts and data: sign-in goes to Neon Auth and data to Neon's Data API, both protected by sign-in tokens + RLS. No database password is ever in the site.
 - It allows one site per repo, so the dev site lives in a `/dev/` folder of the same site.
 - On the free plan it requires a public repo.
-
-So Pages is for showing the design and flow. Real accounts, saved data across devices, videos and emails need a server: the church's host, or the free Cloudflare option in section 17.
+- Still needs a server later: sending emails (certificates), video uploads, and anything secret. That's the church's host, or the free Cloudflare option in section 17.
 
 **Conventions**
 - Branch names: `feature/lesson-notes`, `fix/player-resume`
@@ -146,7 +144,7 @@ So Pages is for showing the design and flow. Real accounts, saved data across de
 |---|---|---|---|---|
 | GitHub | Code, PRs, CI | Free | `yhwhdesign` (add church account as owner later) | ✅ Have |
 | Cloudflare | Hosting, previews, R2 video storage | Workers Free + R2 free tier | Church email recommended | ⬜ |
-| Neon | Postgres database | Free | Church email recommended | ⬜ |
+| Neon | Postgres database + accounts (Neon Auth) + Data API | Free | Church email recommended | ⬜ Set up per `docs/NEON-SETUP.md` |
 | Resend | Certificate and password emails | Free | Church email recommended | ⬜ |
 | Domain registrar | Domain (Phase 8 only) | ~$10–15/yr | Church | ⬜ Later |
 
@@ -304,19 +302,25 @@ Estimates are in evening work sessions. **Total: about 8–12 sessions.**
 - [x] Export / Import backup of entered courses (the bridge into Neon later)
 - [x] Course and lesson pages moved to `/course/?c=` and `/lesson/?c=&l=` so admin-added courses work on Pages
 
-### Phase 1B — Server foundation (when hosting is decided; 1 session)
-- [ ] Pick the host (church's Node host, or free Cloudflare Workers, section 17); connect the repo: `main` → live, `dev` → dev
-- [ ] Remove the static-export settings from `next.config.ts`
-- [ ] Neon (`main` + `dev` branches) + Drizzle + first migration
-- [ ] Swap the inside of `src/lib/data/index.ts` from browser storage to API calls (map in `docs/ARCHITECTURE.md` §7)
-- [ ] Move the GitHub Pages workflow out (keep CI)
-- **Done when:** the dev and live sites each read from their own Neon branch
+### Phase 1B — Neon database + real accounts, no server (built 2026-12-31)
+- [x] `db/schema.sql`: 8 tables, Row-Level Security rules, `is_admin()`; `db/make-admin.sql`
+- [x] Neon Auth: create account, sign in, sign out; profile row created on first sign-in (always as student)
+- [x] Data layer saves to Neon in live mode (courses, lessons, progress, notes, certificates, access, Demo switch); instant screen updates; red message + reload if a save fails
+- [x] Admin Learners shows everyone with an account and their progress
+- [x] Pages workflow reads per-branch Neon addresses from GitHub Variables; `.env.local` for the Mac; browser-only fallback when unset
+- [x] `docs/NEON-SETUP.md` step-by-step
+- [x] Neon project `nlc-glr-resources` created; Data API + Neon Auth on `main`; schema + RLS run; `dev` branched (own auth + Data API); trusted domain added; `.env.local` written on the Mac
+- [ ] Owner: add the 4 GitHub Variables, push, make the first admin (`db/make-admin.sql`)
+- [ ] Test on the dev site: sign up, make admin, demo off, add a course, student account watches + notes; **sign-in survives a reload on iPhone Safari**
+- **Done when:** the dev and live sites each read and write their own Neon branch with real accounts
 
-### Phase 2 — Accounts and the gate (1–2 sessions)
-- [ ] Better Auth: sign up, sign in, sign out, forgot password (Resend)
-- [ ] Welcome page built from the design; every other route requires sign-in
-- [ ] Roles; seed script makes `ADMIN_EMAILS` admins; admin routes blocked for students
-- [ ] Profile page (name, email, password)
+### Phase 2 — Accounts and the gate (mostly done in 1B)
+- [x] Sign up, sign in, sign out (Neon Auth)
+- [x] Welcome page built from the design; every other route requires sign-in
+- [x] Roles (student/admin) enforced by the database; admins set with `db/make-admin.sql`
+- [ ] Forgot password screen (Neon Auth reset codes)
+- [ ] Turn on email verification before a public launch
+- [ ] Profile page: change name / password
 - **Done when:** a new person can sign up on a phone, sign out, reset their password; students can't open `/admin`
 
 ### Phase 3 — Courses and video (2 sessions)
@@ -381,14 +385,20 @@ See the launch checklist in section 15.
 | 2026-12-30 | Content entered in admin is saved in the browser until a database exists; Export/Import backup added | No server on Pages; backups protect the work and feed the Neon import |
 | 2026-12-30 | Query-string URLs (`/course/?c=`, `/lesson/?c=&l=`) | Pages can't serve pages created after the build; tidy URLs can return on real hosting |
 | 2026-12-30 | Lessons accept a direct .mp4 link for now | Real videos without uploads; R2 uploads come with the backend |
+| 2026-12-31 | **Neon connected from the browser** (Data API + Managed Better Auth + Row-Level Security), staying on GitHub Pages | Owner wants a working app for the client now, free; no server needed for accounts and data |
+| 2026-12-31 | Two Neon branches (`main` → live, `dev` → dev + local), each with its own accounts; addresses in GitHub Variables | Test without touching live data |
+| 2026-12-31 | New accounts are always students; admins promoted with SQL (`db/make-admin.sql`) | Nobody can make themselves an admin |
+| 2026-12-31 | Notes are private even from admins | Personal reflections stay personal |
+| 2026-12-31 | Browser-only mode kept as a fallback when Neon addresses aren't set | Local work without setup; nothing breaks if Variables are missing |
 
 ## 14. Open questions
 
 **Settled 2026-12-30**
 - Repo: `yhwhdesign/nlc-glr-resources`, public (GitHub Pages on a free account requires it)
 
-**Needed for Phase 1B**
-- Which email owns the Neon / Resend (and possibly Cloudflare) accounts (church-controlled recommended)
+**Needed now (Neon setup)**
+- Which email owns the Neon account (church-controlled recommended; you can be added as a member)
+- Where the real lesson videos will live for now (lessons need a direct .mp4 link until uploads exist)
 
 **Needed by Phase 2–3**
 - Who are the admins besides you?
@@ -495,3 +505,12 @@ The database (Neon) and videos (R2) live on their own services, so only the app 
 - Tested in a browser: switch on/off, create course + lessons, publish, student view, real video playback with notes and saved progress, export, switching back to demo.
 - `docs/ARCHITECTURE.md` updated for all of the above.
 - **Reminder:** with demo off, entered courses live only in the browser they were typed in until Neon is connected. Export a backup regularly.
+
+### 2026-12-31 — Session 3: Neon database + real accounts
+- Owner wants the client to use a real, working site, free, and later just point hosting at the repo.
+- Found that Neon now supports browser-only apps (Data API + Managed Better Auth + RLS), so the site **stays on GitHub Pages** and gets a real database and accounts with no server.
+- Added `db/schema.sql` (tables + security rules), `db/make-admin.sql`, `src/lib/neon.ts`, `src/lib/data/live.ts`, `AuthGate`, the real sign-in form, a database-backed Demo switch, and admin learners from the database.
+- Pages workflow passes per-branch Neon addresses from GitHub Variables; `.env.example` updated; `docs/NEON-SETUP.md` written; `docs/ARCHITECTURE.md` updated.
+- Tested: lint, types, build; browser-only mode unchanged; with Neon addresses set, the real sign-in form appears and errors are handled. Not yet tested against a real Neon project (owner creates it).
+- **Next:** owner follows `docs/NEON-SETUP.md`; then test together on the dev site (including iPhone Safari sign-in after reload).
+- Later the same day: owner connected the Neon connector. Created project `nlc-glr-resources` (AWS US East 2, Postgres 18) with branch `main`; turned on Neon Auth (Better Auth) and the Data API; ran `db/schema.sql` (verified: 8 tables, RLS on all, 17 policies, no anonymous access); added trusted domain `https://yhwhdesign.github.io`; created branch `dev` (it got its own Auth + Data API URLs and the same tables). Wrote `.env.local` (dev URLs) on the Mac. Couldn't test sign-in from the cloud workspace (its network blocks Neon), so testing happens in the browser.
