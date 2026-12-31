@@ -1,7 +1,7 @@
 "use client";
 // VIDEO UPLOADS. The site is static, so it can't hold storage keys itself.
 // A small Neon Function (functions/upload) checks the user is an admin and hands back
-// a one-time upload form. The browser then sends the file straight to Neon storage
+// a one-time upload address. The browser then sends the file straight to Neon storage
 // (the public "videos" bucket) and we save the file's web address on the lesson.
 import { neon, neonEnabled } from "./neon";
 
@@ -55,26 +55,27 @@ function uploadFile(file: File, kind: "video" | "cover", onProgress: (pct: numbe
       if (!IMAGE_TYPES.includes(file.type)) throw new Error("Use a JPG, PNG or WebP image.");
       if (file.size > MAX_IMAGE_BYTES) throw new Error("That image is over 10 MB. Save it smaller and try again.");
     }
-    const ticket = await callHelper<{ url: string; fields: Record<string, string>; publicUrl: string }>({
+    const ticket = await callHelper<{ uploadUrl: string; contentType: string; publicUrl: string }>({
       kind,
       contentType: file.type,
       size: file.size,
     });
     if (cancelled) throw new Error("Upload cancelled.");
-    const form = new FormData();
-    for (const [k, v] of Object.entries(ticket.fields)) form.append(k, v);
-    form.append("file", file); // the file must come last
     await new Promise<void>((resolve, reject) => {
       xhr = new XMLHttpRequest();
-      xhr.open("POST", ticket.url);
+      xhr.open("PUT", ticket.uploadUrl);
+      xhr.setRequestHeader("Content-Type", ticket.contentType);
       xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-      xhr.onload = () =>
-        xhr!.status >= 200 && xhr!.status < 300
-          ? resolve()
-          : reject(new Error(xhr!.status === 400 ? "The video was refused (too big or wrong type)." : `Upload failed (${xhr!.status}). Try again.`));
+      xhr.onload = () => {
+        if (xhr!.status >= 200 && xhr!.status < 300) return resolve();
+        // Storage answers with XML like <Error><Code>…</Code><Message>…</Message></Error>
+        const text = xhr!.responseText || "";
+        const msg = text.match(/<Message>([^<]*)<\/Message>/)?.[1] || text.match(/<Code>([^<]*)<\/Code>/)?.[1] || "";
+        reject(new Error(`Storage refused the upload (${xhr!.status}${msg ? `: ${msg}` : ""}). Try again, or send this message to the developer.`));
+      };
       xhr.onerror = () => reject(new Error("Upload stopped. Check your internet and try again."));
       xhr.onabort = () => reject(new Error("Upload cancelled."));
-      xhr.send(form);
+      xhr.send(file);
     });
     onProgress(100);
     return ticket.publicUrl;

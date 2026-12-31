@@ -8,7 +8,6 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const BUCKET = "videos";
 const MAX_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB per video
-const CACHE = "public, max-age=31536000, immutable";
 const KINDS = {
   video: { folder: "lessons", max: MAX_BYTES, types: { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov", "video/x-m4v": "m4v" } as Record<string, string>,
     wrongType: "Use an MP4, WebM or MOV video file.", tooBig: "That video is over 2 GB. Shrink it or use a link instead." },
@@ -36,31 +35,30 @@ function signingKey(day: string) {
   return hmac(hmac(hmac(hmac("AWS4" + env("AWS_SECRET_ACCESS_KEY"), day), region), "s3"), "aws4_request");
 }
 
-function presignPost(key: string, contentType: string, maxBytes: number) {
-  const { amzDate, day } = stamp();
-  const credential = `${env("AWS_ACCESS_KEY_ID")}/${day}/${region}/s3/aws4_request`;
-  const token = env("AWS_SESSION_TOKEN");
-  const fields: Record<string, string> = {
-    key,
-    "Content-Type": contentType,
-    "Cache-Control": CACHE,
+// RFC 3986 encoding, as SigV4 wants it
+const enc = (v: string) => encodeURIComponent(v).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+
+/** A one-time PUT address for one object (expires in 1 hour). Only "host" is signed, so the
+ *  browser can send the file with any Content-Type header. */
+export function presignPut(key: string, now = new Date()) {
+  const iso = now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const day = iso.slice(0, 8);
+  const u = new URL(`${endpoint}/${BUCKET}/${key.split("/").map(enc).join("/")}`);
+  const scope = `${day}/${region}/s3/aws4_request`;
+  const params: Record<string, string> = {
     "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
-    "X-Amz-Credential": credential,
-    "X-Amz-Date": amzDate,
-    ...(token ? { "X-Amz-Security-Token": token } : {}),
+    "X-Amz-Credential": `${env("AWS_ACCESS_KEY_ID")}/${scope}`,
+    "X-Amz-Date": iso,
+    "X-Amz-Expires": "3600",
+    "X-Amz-SignedHeaders": "host",
   };
-  const policy = {
-    expiration: new Date(Date.now() + 60 * 60 * 1000).toISOString(), // 1 hour for big files
-    conditions: [
-      { bucket: BUCKET },
-      ["content-length-range", 1, maxBytes],
-      ...Object.entries(fields).map(([k, v]) => ({ [k]: v })),
-    ],
-  };
-  const policyB64 = Buffer.from(JSON.stringify(policy)).toString("base64");
-  fields.Policy = policyB64;
-  fields["X-Amz-Signature"] = hmac(signingKey(day), policyB64).toString("hex");
-  return { url: `${endpoint}/${BUCKET}`, fields };
+  const token = env("AWS_SESSION_TOKEN");
+  if (token) params["X-Amz-Security-Token"] = token;
+  const query = Object.keys(params).sort().map((k) => `${enc(k)}=${enc(params[k])}`).join("&");
+  const canonical = ["PUT", u.pathname, query, `host:${u.host}`, "", "host", "UNSIGNED-PAYLOAD"].join("\n");
+  const toSign = ["AWS4-HMAC-SHA256", iso, scope, sha256(canonical)].join("\n");
+  const sig = hmac(signingKey(day), toSign).toString("hex");
+  return `${u.origin}${u.pathname}?${query}&X-Amz-Signature=${sig}`;
 }
 
 async function deleteObject(key: string) {
@@ -140,7 +138,7 @@ const handler = {
     if (!ext) return reply({ error: kind.wrongType }, 400);
     if (typeof body.size === "number" && body.size > kind.max) return reply({ error: kind.tooBig }, 400);
     const key = `${kind.folder}/${crypto.randomUUID()}.${ext}`;
-    return reply({ ...presignPost(key, type, kind.max), publicUrl: publicBase + key });
+    return reply({ method: "PUT", uploadUrl: presignPut(key), contentType: type, publicUrl: publicBase + key });
   },
 };
 export default handler;
